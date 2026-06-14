@@ -1,0 +1,6 @@
+server.py
+logo-concepts.html
+logo-a2-variants.html
+analytics.db*
+*.pyc
+__pycache__/

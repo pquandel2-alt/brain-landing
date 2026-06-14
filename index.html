@@ -1,0 +1,2424 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brain — Persistent AI Memory</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%2394a3b8' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M30 18c-7-1-13 4-13 11 0 6 5 11 13 11'/%3E%3C/g%3E%3Cg fill='%2306b6d4'%3E%3Ccircle cx='40' cy='22' r='4'/%3E%3Ccircle cx='48' cy='34' r='4'/%3E%3Ccircle cx='38' cy='44' r='4'/%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="assets/fonts/fonts.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #050810;
+      --surface: #0a0f1e;
+      --blue:    #2563eb;
+      --blue-hi: #3b82f6;
+      --cyan:    #06b6d4;
+      --text:    #f1f5f9;
+      --sub:     #94a3b8;
+      --muted:   #475569;
+      --border:  rgba(148,163,184,0.08);
+      --border-hi: rgba(148,163,184,0.16);
+      --card:    rgba(255,255,255,0.025);
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      line-height: 1.6;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ─── CANVAS ─── */
+    #canvas-bg {
+      position: fixed; top: 0; left: 0;
+      width: 100%; height: 100%;
+      z-index: 0; pointer-events: none;
+      opacity: 0.55;
+    }
+
+    /* ─── NAV ─── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 2.5rem;
+      height: 60px;
+      background: rgba(5,8,16,0.8);
+      backdrop-filter: blur(20px) saturate(1.4);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-logo {
+      display: inline-flex; align-items: center; gap: 0.55rem;
+      font-size: 1rem; font-weight: 700; letter-spacing: -0.3px;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text); text-decoration: none;
+    }
+
+    .nav-logo-mark { width: 30px; height: 30px; flex-shrink: 0; }
+
+    .nav-logo .accent { color: var(--cyan); }
+
+    .nav-links {
+      display: flex; align-items: center; gap: 2rem;
+    }
+
+    .nav-links a {
+      color: var(--sub); text-decoration: none;
+      font-size: 0.875rem; font-weight: 500;
+      transition: color 0.15s;
+    }
+
+    .nav-links a:hover { color: var(--text); }
+
+    #lang-toggle {
+      cursor: pointer;
+      padding: 0.3rem 0.85rem;
+      border-radius: 6px;
+      border: 1px solid var(--border-hi);
+      background: transparent;
+      color: var(--sub);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem; font-weight: 500;
+      letter-spacing: 0.5px;
+      transition: all 0.15s;
+    }
+
+    #lang-toggle:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      background: rgba(6,182,212,0.06);
+    }
+
+    /* ─── SECTIONS ─── */
+    section { position: relative; z-index: 1; }
+
+    /* ─── HERO ─── */
+    #hero {
+      min-height: auto;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      text-align: center;
+      padding: 7rem 2rem 3rem;
+    }
+
+    .hero-logo3d {
+      width: min(360px, 78vw); height: 190px;
+      margin-bottom: 1.75rem;
+    }
+    .hero-logo3d canvas {
+      width: 100%; height: 100%; display: block; cursor: grab;
+    }
+    .hero-logo3d canvas:active { cursor: grabbing; }
+
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 0.6rem;
+      padding: 0.3rem 0.9rem;
+      border-radius: 4px;
+      border: 1px solid rgba(6,182,212,0.2);
+      background: rgba(6,182,212,0.05);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem; font-weight: 500;
+      letter-spacing: 0.8px; text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 2.5rem;
+    }
+
+    .eyebrow-dot {
+      width: 5px; height: 5px; border-radius: 50%;
+      background: var(--cyan);
+      animation: blink 2.5s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+      0%,100% { opacity: 1; } 50% { opacity: 0.25; }
+    }
+
+    h1 {
+      font-size: clamp(2.6rem, 6.5vw, 5rem);
+      font-weight: 800;
+      letter-spacing: -2.5px;
+      line-height: 1.04;
+      margin-bottom: 1.5rem;
+      color: var(--text);
+    }
+
+    h1 em {
+      font-style: normal;
+      background: linear-gradient(135deg, #e2e8f0 0%, var(--cyan) 60%, var(--blue-hi) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero-lead {
+      font-size: clamp(0.95rem, 2vw, 1.15rem);
+      color: var(--sub);
+      max-width: 560px;
+      margin: 0 auto 3rem;
+      font-weight: 400;
+      line-height: 1.7;
+    }
+
+    .hero-actions {
+      display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      padding: 0.7rem 1.5rem;
+      border-radius: 8px;
+      font-size: 0.875rem; font-weight: 600;
+      text-decoration: none;
+      transition: all 0.2s; cursor: pointer; border: none;
+    }
+
+    .btn-primary {
+      background: var(--blue);
+      color: #fff;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+
+    .btn-primary:hover {
+      background: var(--blue-hi);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 20px rgba(37,99,235,0.4);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--sub);
+      border: 1px solid var(--border-hi);
+    }
+
+    .btn-ghost:hover {
+      color: var(--text);
+      border-color: rgba(148,163,184,0.28);
+      background: rgba(255,255,255,0.03);
+    }
+
+    .hero-metrics {
+      display: flex; gap: 3rem; margin-top: 5rem;
+      flex-wrap: wrap; justify-content: center;
+    }
+
+    .metric { text-align: center; }
+
+    .metric-val {
+      font-size: 1.75rem; font-weight: 800; letter-spacing: -1px;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text);
+    }
+
+    .metric-lbl {
+      margin-top: 0.25rem;
+      font-size: 0.75rem; font-weight: 500;
+      color: var(--muted); letter-spacing: 0.5px; text-transform: uppercase;
+    }
+
+    .metric-divider {
+      width: 1px; background: var(--border); align-self: stretch;
+    }
+
+    /* ─── SHARED SECTION CHROME ─── */
+    .section-wrap {
+      max-width: 1100px; margin: 0 auto; padding: 8rem 2rem;
+    }
+
+    .section-wrap.narrow {
+      max-width: 800px;
+    }
+
+    .section-header { margin-bottom: 4rem; }
+    .section-header.centered { text-align: center; }
+
+    .overline {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem; font-weight: 500;
+      letter-spacing: 1.5px; text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 1rem;
+    }
+
+    h2 {
+      font-size: clamp(1.6rem, 3.5vw, 2.4rem);
+      font-weight: 800; letter-spacing: -1px;
+      line-height: 1.15;
+      margin-bottom: 0.75rem;
+    }
+
+    .section-sub {
+      color: var(--sub); font-size: 1rem;
+      max-width: 520px; line-height: 1.75;
+    }
+
+    .section-header.centered .section-sub { margin: 0 auto; }
+
+    /* ─── HOW IT WORKS ─── */
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .step {
+      background: var(--bg);
+      padding: 2.5rem 2rem;
+      position: relative;
+      transition: background 0.2s;
+    }
+
+    .step:hover { background: var(--surface); }
+
+    .step-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.65rem; font-weight: 500;
+      letter-spacing: 1px; color: var(--muted);
+      margin-bottom: 1.5rem;
+    }
+
+    .step-icon-wrap {
+      width: 36px; height: 36px;
+      border-radius: 8px;
+      border: 1px solid var(--border-hi);
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 1.25rem;
+      background: var(--surface);
+    }
+
+    .step-icon-wrap svg {
+      width: 18px; height: 18px;
+      stroke: var(--cyan); fill: none;
+      stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+    }
+
+    .step h3 {
+      font-size: 0.95rem; font-weight: 700;
+      margin-bottom: 0.5rem; letter-spacing: -0.2px;
+    }
+
+    .step p { font-size: 0.85rem; color: var(--sub); line-height: 1.65; }
+
+    /* ─── ARCH FLOW ─── */
+    .flow {
+      display: flex; align-items: center; justify-content: center;
+      flex-wrap: wrap; gap: 0; margin-top: 3rem;
+    }
+
+    .flow-node {
+      padding: 0.65rem 1.25rem;
+      border: 1px solid var(--border-hi);
+      background: var(--surface);
+      font-size: 0.82rem; font-weight: 600;
+      text-align: center; border-radius: 8px;
+      line-height: 1.3;
+    }
+
+    .flow-node sub {
+      display: block; font-size: 0.68rem;
+      font-weight: 400; color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+      margin-top: 2px;
+    }
+
+    .flow-node.core {
+      border-color: rgba(6,182,212,0.3);
+      background: rgba(6,182,212,0.05);
+      color: var(--cyan);
+      padding: 0.85rem 1.75rem;
+      font-size: 0.95rem;
+    }
+
+    .flow-arrow {
+      width: 32px; text-align: center;
+      color: var(--muted); font-size: 0.9rem; flex-shrink: 0;
+    }
+
+    .flow-row2 { margin-top: 0.5rem; opacity: 0.45; }
+
+    /* ─── FEATURES ─── */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .feat {
+      background: var(--bg);
+      padding: 2.5rem 2rem;
+      transition: background 0.2s;
+      position: relative;
+    }
+
+    .feat:hover { background: var(--surface); }
+
+    .feat-icon-wrap {
+      width: 40px; height: 40px;
+      border-radius: 10px;
+      border: 1px solid var(--border-hi);
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 1.4rem;
+      background: var(--surface);
+    }
+
+    .feat-icon-wrap svg {
+      width: 20px; height: 20px;
+      stroke: var(--blue-hi); fill: none;
+      stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+    }
+
+    .feat h3 {
+      font-size: 0.95rem; font-weight: 700;
+      margin-bottom: 0.5rem; letter-spacing: -0.2px;
+    }
+
+    .feat p { font-size: 0.85rem; color: var(--sub); line-height: 1.7; }
+
+    .feat-tag {
+      display: inline-block; margin-top: 1.2rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 4px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem; font-weight: 500;
+      background: rgba(37,99,235,0.1);
+      border: 1px solid rgba(37,99,235,0.2);
+      color: var(--blue-hi);
+    }
+
+    /* ─── STACK ─── */
+    .stack-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      margin-top: 3.5rem;
+    }
+
+    .stack-item {
+      background: var(--bg);
+      padding: 1.75rem 1.5rem;
+      text-align: center;
+      transition: background 0.2s;
+    }
+
+    .stack-item:hover { background: var(--surface); }
+
+    .stack-icon {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--border-hi);
+      background: var(--surface);
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 0.9rem;
+    }
+
+    .stack-icon svg {
+      width: 16px; height: 16px;
+      stroke: var(--sub); fill: none;
+      stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+    }
+
+    .stack-name {
+      font-size: 0.875rem; font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      margin-bottom: 0.25rem;
+    }
+
+    .stack-role { font-size: 0.75rem; color: var(--muted); }
+
+    /* ─── API ─── */
+    .code-header {
+      display: flex; align-items: center;
+      gap: 0;
+      border: 1px solid var(--border-hi);
+      border-bottom: none;
+      border-radius: 10px 10px 0 0;
+      overflow: hidden;
+      background: var(--surface);
+    }
+
+    .tab-btn {
+      padding: 0.6rem 1.2rem;
+      background: transparent;
+      border: none;
+      border-right: 1px solid var(--border);
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem; font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .tab-btn:last-child { border-right: none; }
+
+    .tab-btn.active {
+      background: rgba(6,182,212,0.06);
+      color: var(--cyan);
+    }
+
+    .tab-btn:hover:not(.active) {
+      background: rgba(255,255,255,0.03);
+      color: var(--sub);
+    }
+
+    .code-block {
+      background: rgba(0,0,0,0.6);
+      border: 1px solid var(--border-hi);
+      border-top: none;
+      border-radius: 0 0 10px 10px;
+      padding: 1.75rem 1.75rem;
+      overflow-x: auto;
+    }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    pre {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem; line-height: 1.85;
+      color: var(--sub);
+    }
+
+    .c-comment { color: var(--muted); }
+    .c-cmd     { color: #e2e8f0; font-weight: 500; }
+    .c-flag    { color: #93c5fd; }
+    .c-str     { color: #6ee7b7; }
+    .c-num     { color: #fde68a; }
+    .c-key     { color: var(--cyan); }
+
+    /* ─── MCP ─── */
+    #mcp {
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .mcp-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4rem; align-items: center;
+    }
+
+    @media (max-width: 768px) { .mcp-grid { grid-template-columns: 1fr; gap: 2.5rem; } }
+
+    .mcp-tools {
+      display: flex; flex-wrap: wrap; gap: 0.5rem;
+    }
+
+    .mcp-chip {
+      padding: 0.4rem 0.85rem;
+      border-radius: 6px;
+      border: 1px solid var(--border-hi);
+      background: var(--surface);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.77rem; font-weight: 500;
+      color: var(--sub);
+      transition: all 0.15s; cursor: default;
+    }
+
+    .mcp-chip:hover {
+      border-color: rgba(6,182,212,0.3);
+      color: var(--cyan);
+      background: rgba(6,182,212,0.05);
+    }
+
+    .mcp-text h3 {
+      font-size: 1.35rem; font-weight: 800;
+      letter-spacing: -0.5px; margin-bottom: 1rem;
+    }
+
+    .mcp-text p {
+      color: var(--sub); font-size: 0.9rem;
+      line-height: 1.75; margin-bottom: 0.85rem;
+    }
+
+    .inline-code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 5px;
+      border: 1px solid var(--border-hi);
+      background: var(--surface);
+      color: var(--sub);
+    }
+
+    /* ─── 3D DEMO ─── */
+    #demo3d { text-align: center; }
+
+    #graph-canvas-container {
+      margin: 3rem auto 0;
+      max-width: 820px; height: 440px;
+      border-radius: 16px; overflow: hidden;
+      border: 1px solid var(--border-hi);
+      background: rgba(0,0,0,0.5);
+      position: relative;
+    }
+
+    #graph-canvas { width: 100% !important; height: 100% !important; }
+
+    .graph-label {
+      position: absolute; bottom: 1rem; right: 1rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem; color: var(--muted);
+      background: rgba(5,8,16,0.7);
+      padding: 0.3rem 0.65rem; border-radius: 4px;
+      backdrop-filter: blur(4px);
+    }
+
+    /* ─── FOOTER ─── */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 2.5rem 2rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.82rem;
+      position: relative; z-index: 1;
+    }
+
+    footer a { color: var(--sub); text-decoration: none; }
+    footer a:hover { color: var(--text); }
+
+    .footer-logo {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.9rem; font-weight: 700;
+      color: var(--text); margin-bottom: 0.5rem;
+    }
+
+    .footer-logo .accent { color: var(--cyan); }
+
+    /* ─── CONTACT MODAL ─── */
+    #contact-overlay {
+      position: fixed; inset: 0;
+      z-index: 200;
+      display: none;
+      align-items: center; justify-content: center;
+      padding: 1.5rem;
+      background: rgba(5,8,16,0.78);
+      backdrop-filter: blur(8px);
+    }
+
+    #contact-overlay.open { display: flex; }
+
+    .contact-box {
+      width: 100%; max-width: 460px;
+      background: var(--surface);
+      border: 1px solid var(--border-hi);
+      border-radius: 16px;
+      padding: 2.25rem 2rem;
+      position: relative;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+    }
+
+    .contact-close {
+      position: absolute; top: 1rem; right: 1rem;
+      width: 30px; height: 30px;
+      border-radius: 7px;
+      border: 1px solid var(--border-hi);
+      background: transparent;
+      color: var(--sub);
+      font-size: 1rem; cursor: pointer; line-height: 1;
+      transition: all 0.15s;
+    }
+    .contact-close:hover { color: var(--text); border-color: var(--cyan); }
+
+    /* ─── INSTALL ─── */
+    .install-block {
+      background: var(--surface);
+      border: 1px solid var(--border-hi);
+      border-radius: 12px;
+      margin-bottom: 0.75rem;
+      overflow: hidden;
+    }
+
+    .install-block summary {
+      display: flex; align-items: center; gap: 0.9rem;
+      padding: 1.1rem 1.5rem;
+      cursor: pointer;
+      list-style: none;
+      font-size: 0.9rem; font-weight: 600;
+      color: var(--text);
+      transition: background 0.15s;
+      user-select: none;
+    }
+
+    .install-block summary::-webkit-details-marker { display: none; }
+    .install-block summary::marker { display: none; }
+    .install-block summary:hover { background: rgba(6,182,212,0.04); }
+
+    .install-block[open] summary {
+      border-bottom: 1px solid var(--border);
+      color: var(--cyan);
+    }
+
+    .install-icon {
+      width: 30px; height: 30px;
+      border-radius: 7px;
+      border: 1px solid var(--border-hi);
+      background: var(--bg);
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .install-icon svg {
+      width: 15px; height: 15px;
+      stroke: var(--sub); fill: none;
+      stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+    }
+
+    .install-block[open] .install-icon svg { stroke: var(--cyan); }
+
+    .install-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem; font-weight: 500;
+      padding: 0.15rem 0.55rem;
+      border-radius: 4px;
+      background: rgba(37,99,235,0.1);
+      border: 1px solid rgba(37,99,235,0.2);
+      color: var(--blue-hi);
+      flex-shrink: 0;
+    }
+
+    .install-arrow {
+      margin-left: auto;
+      color: var(--muted);
+      font-size: 0.65rem;
+      transition: transform 0.2s;
+      flex-shrink: 0;
+    }
+
+    .install-block[open] .install-arrow { transform: rotate(90deg); }
+
+    .install-body { padding: 1.25rem 1.5rem 1.5rem; }
+
+    .install-body .code-block {
+      border-top: 1px solid var(--border-hi);
+      border-radius: 8px;
+      margin-bottom: 0;
+    }
+
+    .contact-box .overline { margin-bottom: 0.5rem; }
+    .contact-box h2 { font-size: 1.5rem; margin-bottom: 0.4rem; }
+    .contact-box .section-sub { font-size: 0.88rem; margin-bottom: 1.75rem; }
+
+    .field { margin-bottom: 1rem; }
+
+    .field label {
+      display: block;
+      font-size: 0.75rem; font-weight: 600;
+      letter-spacing: 0.4px; text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.4rem;
+    }
+
+    .field input, .field textarea {
+      width: 100%;
+      background: rgba(0,0,0,0.35);
+      border: 1px solid var(--border-hi);
+      border-radius: 8px;
+      padding: 0.65rem 0.85rem;
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.9rem;
+      transition: border-color 0.15s;
+      resize: vertical;
+    }
+
+    .field input:focus, .field textarea:focus {
+      outline: none;
+      border-color: var(--cyan);
+    }
+
+    .field textarea { min-height: 110px; }
+
+    .contact-box .btn-primary {
+      width: 100%; justify-content: center;
+      margin-top: 0.5rem;
+    }
+
+    /* ─── SCROLL REVEAL ─── */
+    .reveal {
+      opacity: 0; transform: translateY(24px);
+      transition: opacity 0.65s ease, transform 0.65s ease;
+    }
+
+    .reveal.visible { opacity: 1; transform: none; }
+
+    .stagger > * {
+      opacity: 0; transform: translateY(16px);
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+
+    .stagger.visible > * { opacity: 1; transform: none; }
+    .stagger.visible > *:nth-child(1) { transition-delay: 0s; }
+    .stagger.visible > *:nth-child(2) { transition-delay: 0.08s; }
+    .stagger.visible > *:nth-child(3) { transition-delay: 0.16s; }
+    .stagger.visible > *:nth-child(4) { transition-delay: 0.24s; }
+    .stagger.visible > *:nth-child(5) { transition-delay: 0.32s; }
+    .stagger.visible > *:nth-child(6) { transition-delay: 0.4s; }
+
+    /* ─── DIVIDER ─── */
+    .rule {
+      width: 40px; height: 1px;
+      background: var(--cyan);
+      margin: 1.25rem 0 0;
+    }
+
+    .rule.centered { margin: 1.25rem auto 0; }
+
+    /* ─── RESPONSIVE ─── */
+    @media (max-width: 640px) {
+      nav { padding: 0 1.25rem; }
+      .nav-links a { display: none; }
+      #graph-canvas-container { height: 280px; }
+      .hero-metrics { gap: 1.5rem; }
+      .metric-divider { display: none; }
+      .tok-row { grid-template-columns: 90px 1fr auto; gap: 0.75rem; }
+      .tok-stat-n { font-size: 1.7rem; }
+      .tok-stats { padding: 1.75rem 1rem; }
+    }
+
+    /* ─── TOKEN COMPARISON ─── */
+    .tok-bars {
+      margin-bottom: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .tok-row {
+      display: grid;
+      grid-template-columns: 180px 1fr auto;
+      align-items: center;
+      gap: 1.25rem;
+    }
+
+    .tok-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-align: right;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      color: var(--sub);
+    }
+
+    .tok-label em {
+      font-style: normal;
+      font-size: 0.67rem;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 400;
+    }
+
+    .tok-row--brain .tok-label { color: var(--text); }
+
+    .tok-track {
+      height: 36px;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .tok-track--brain { border-color: rgba(6,182,212,0.18); }
+
+    .tok-bar {
+      height: 100%;
+      width: 0%;
+      border-radius: 6px;
+      transition: width 1.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .tok-bar--none { background: linear-gradient(90deg, rgba(239,68,68,0.55), rgba(249,115,22,0.65)); }
+    .tok-bar--md   { background: linear-gradient(90deg, rgba(234,179,8,0.5), rgba(245,158,11,0.55)); }
+    .tok-bar--brain {
+      background: linear-gradient(90deg, #06b6d4, #3b82f6);
+      box-shadow: 0 0 24px rgba(6,182,212,0.25);
+    }
+
+    .tok-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--muted);
+      white-space: nowrap;
+      min-width: 96px;
+      text-align: right;
+    }
+
+    .tok-val--brain { color: var(--cyan); font-weight: 600; }
+
+    .tok-stats {
+      display: flex;
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      padding: 2.5rem 2rem;
+      margin-top: 2.5rem;
+    }
+
+    .tok-stat { flex: 1; text-align: center; }
+
+    .tok-stat-n {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 2.5rem; font-weight: 800;
+      letter-spacing: -2px; line-height: 1;
+      color: var(--cyan);
+    }
+
+    .tok-stat-n.alt { color: var(--blue-hi); }
+
+    .tok-stat-l {
+      margin-top: 0.5rem;
+      font-size: 0.72rem; font-weight: 500;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .tok-divider {
+      width: 1px; height: 64px;
+      background: var(--border);
+      flex-shrink: 0;
+    }
+
+    .tok-note {
+      margin-top: 1.75rem;
+      text-align: center;
+      font-size: 0.68rem;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+      opacity: 0.55;
+    }
+
+    /* ─── MAIN TABS ─── */
+    .maintabs-wrap {
+      position: sticky; top: 60px; z-index: 90;
+      background: rgba(5,8,16,0.85);
+      backdrop-filter: blur(20px) saturate(1.4);
+      border-bottom: 1px solid var(--border);
+    }
+    .maintabs {
+      max-width: 1100px; margin: 0 auto;
+      display: flex; gap: 0.5rem; flex-wrap: wrap;
+      padding: 0.6rem 2rem; justify-content: center;
+    }
+    .maintab {
+      display: inline-flex; align-items: center; gap: 0.6rem;
+      padding: 0.7rem 1.4rem;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--sub);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.92rem; font-weight: 600;
+      cursor: pointer; transition: all 0.18s;
+    }
+    .maintab:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+    .maintab.active {
+      color: var(--cyan);
+      background: rgba(6,182,212,0.07);
+      border-color: rgba(6,182,212,0.25);
+    }
+    .maintab .mt-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem; opacity: 0.6;
+    }
+
+    .tabpanel { display: none; }
+    .tabpanel.active { display: block; }
+
+    /* Pixel-Dissolve beim Tab-Wechsel */
+    @property --px { syntax: '<number>'; inherits: false; initial-value: 1; }
+
+    .tabpanel.pxl-out, .tabpanel.pxl-in {
+      will-change: opacity, transform, filter;
+      -webkit-mask-image: radial-gradient(circle, #000 calc(var(--px) * 100%), transparent 0);
+              mask-image: radial-gradient(circle, #000 calc(var(--px) * 100%), transparent 0);
+      -webkit-mask-size: 13px 13px; mask-size: 13px 13px;
+      -webkit-mask-repeat: repeat; mask-repeat: repeat;
+    }
+    .tabpanel.pxl-out { animation: pxlOut 0.8s ease-in-out forwards; }
+    .tabpanel.pxl-in  { animation: pxlIn 0.9s ease-in-out forwards; }
+
+    @keyframes pxlOut {
+      0%   { --px: 1; opacity: 1; }
+      100% { --px: 0; opacity: 0; }
+    }
+    @keyframes pxlIn {
+      0%   { --px: 0; opacity: 0; }
+      100% { --px: 1; opacity: 1; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tabpanel.pxl-out, .tabpanel.pxl-in { animation: none; -webkit-mask-image: none; mask-image: none; }
+    }
+
+    /* first section in a panel shouldn't double-pad against the tab bar */
+    .tabpanel > section:first-child .section-wrap { padding-top: 5rem; }
+
+    /* ─── INSTALL: AI PATH ─── */
+    .ai-install {
+      background: linear-gradient(135deg, rgba(6,182,212,0.08), rgba(37,99,235,0.06));
+      border: 1px solid rgba(6,182,212,0.25);
+      border-radius: 16px;
+      padding: 2rem 1.9rem;
+      margin-bottom: 2.5rem;
+    }
+    .ai-install-head { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.4rem; }
+    .ai-install-head h3 { font-size: 1.2rem; font-weight: 800; letter-spacing: -0.4px; }
+    .ai-install-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.64rem; font-weight: 700; letter-spacing: 0.5px;
+      text-transform: uppercase;
+      padding: 0.2rem 0.6rem; border-radius: 5px;
+      background: var(--cyan); color: #04141a;
+    }
+    .ai-install > p { color: var(--sub); font-size: 0.9rem; line-height: 1.7; margin-bottom: 1.25rem; }
+    .prompt-box { position: relative; }
+    .prompt-box pre {
+      background: rgba(0,0,0,0.55);
+      border: 1px solid var(--border-hi);
+      border-radius: 10px;
+      padding: 1.4rem 1.5rem;
+      font-size: 0.8rem; line-height: 1.7;
+      color: #cbd5e1; white-space: pre-wrap;
+    }
+    .copy-btn {
+      position: absolute; top: 0.7rem; right: 0.7rem;
+      padding: 0.35rem 0.75rem; border-radius: 6px;
+      border: 1px solid var(--border-hi);
+      background: var(--surface); color: var(--sub);
+      font-family: 'JetBrains Mono', monospace; font-size: 0.68rem;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .copy-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .manual-head {
+      font-size: 0.8rem; font-weight: 600; letter-spacing: 0.5px;
+      text-transform: uppercase; color: var(--muted);
+      margin: 0 0 1rem; text-align: center;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* ─── INTRO (Was ist Brain?) ─── */
+    .intro-lead {
+      max-width: 660px; margin: 0 auto 3.5rem; text-align: center;
+    }
+    .intro-lead p {
+      color: #cbd5e1; font-size: 1.15rem; line-height: 1.8;
+    }
+    .intro-lead .intro-lead-tech {
+      color: var(--sub); font-size: 1rem; margin-top: 1.1rem;
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="canvas-bg"></canvas>
+
+<!-- NAV -->
+<nav>
+  <a class="nav-logo" href="#hero" aria-label="Brain">
+    <svg class="nav-logo-mark" viewBox="0 0 64 64" fill="none">
+      <defs><linearGradient id="navlogo" x1="32" y1="12" x2="42" y2="50">
+        <stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs>
+      <line x1="32" y1="13" x2="32" y2="51" stroke="rgba(148,163,184,0.25)" stroke-width="1"/>
+      <g stroke="#94a3b8" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.9">
+        <path d="M30 15c-8-1-14 4-14 12 0 3 1 6 3 8-2 2-3 5-2 8 1 5 6 9 13 8"/>
+        <path d="M30 24c-5 0-8 3-8 7 0 2 1 4 3 5"/>
+      </g>
+      <g stroke="url(#navlogo)" stroke-width="1.6" opacity="0.8">
+        <line x1="38" y1="19" x2="49" y2="23"/><line x1="49" y1="23" x2="45" y2="34"/>
+        <line x1="45" y1="34" x2="38" y2="19"/><line x1="45" y1="34" x2="50" y2="45"/><line x1="38" y1="19" x2="34" y2="30"/>
+      </g>
+      <g fill="url(#navlogo)"><circle cx="38" cy="19" r="3"/><circle cx="49" cy="23" r="3"/>
+        <circle cx="45" cy="34" r="3.2"/><circle cx="50" cy="45" r="2.6"/><circle cx="34" cy="30" r="2.4"/></g>
+    </svg>
+    <span class="accent">Brain</span>
+  </a>
+  <div class="nav-links">
+    <a href="#" onclick="openContact(event)" data-i18n="nav.contact">Kontakt</a>
+    <button id="lang-toggle" onclick="toggleLang()">EN</button>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="hero-logo3d"><canvas id="hero-logo3d"></canvas></div>
+
+  <div class="eyebrow">
+    <span class="eyebrow-dot"></span>
+    <span data-i18n="hero.eyebrow">Persistent AI Memory</span>
+  </div>
+
+  <h1>
+    <em data-i18n="hero.h1a">Dein KI-Gedächtnis.</em><br>
+    <span data-i18n="hero.h1b">Privat. Persistent. Intelligent.</span>
+  </h1>
+
+  <p class="hero-lead" data-i18n="hero.lead">
+    Brain ist ein persönlicher Knowledge-Graph-Server mit hybridem Speicher —
+    Graph, Volltext und Vektoren in einer einzigen Datei. Lokal. Privat. Blitzschnell.
+    Für jede KI nutzbar.
+  </p>
+
+  <div class="hero-metrics">
+    <div class="metric">
+      <div class="metric-val">3-in-1</div>
+      <div class="metric-lbl" data-i18n="m1">Hybrid Memory</div>
+    </div>
+    <div class="metric-divider"></div>
+    <div class="metric">
+      <div class="metric-val">100%</div>
+      <div class="metric-lbl" data-i18n="m2">Lokal &amp; Privat</div>
+    </div>
+    <div class="metric-divider"></div>
+    <div class="metric">
+      <div class="metric-val">18</div>
+      <div class="metric-lbl" data-i18n="m3">MCP Tools</div>
+    </div>
+  </div>
+</section>
+
+<!-- MAIN TABS -->
+<div class="maintabs-wrap" id="maintabs">
+  <div class="maintabs">
+    <button class="maintab active" data-tab="tp-intro" onclick="showMainTab('tp-intro')">
+      <span class="mt-num">01</span><span data-i18n="tab.intro">Was ist Brain?</span>
+    </button>
+    <button class="maintab" data-tab="tp-features" onclick="showMainTab('tp-features')">
+      <span class="mt-num">02</span><span data-i18n="tab.features">Features &amp; Technik</span>
+    </button>
+    <button class="maintab" data-tab="tp-install" onclick="showMainTab('tp-install')">
+      <span class="mt-num">03</span><span data-i18n="tab.install">Installation</span>
+    </button>
+  </div>
+</div>
+
+<!-- ════════ TAB 1: EINLEITUNG ════════ -->
+<div class="tabpanel active" id="tp-intro">
+
+<!-- WAS IST BRAIN? (einfache Erklärung) -->
+<section id="intro">
+  <div class="section-wrap narrow">
+    <div class="section-header centered reveal">
+      <div class="overline" data-i18n="intro.over">Kurz erklärt</div>
+      <h2 data-i18n="intro.h2">Was ist Brain?</h2>
+      <div class="rule centered"></div>
+    </div>
+    <div class="intro-lead reveal">
+      <p data-i18n="intro.lead">Brain ist das Langzeitgedächtnis für KI-Assistenten. Normalerweise vergisst eine KI nach jedem Gespräch alles — Brain speichert Wissen dauerhaft, lokal und privat und gibt der KI bei jeder Frage genau die passenden Infos zurück.</p>
+      <p class="intro-lead-tech" data-i18n="intro.lead2">Technisch gesehen ist Brain ein persönlicher Knowledge-Graph-Server mit hybridem Speicher: Graph, Volltext und Vektoren in einer einzigen Datei. Lokal, privat, blitzschnell — und mit jeder KI nutzbar.</p>
+    </div>
+    <div class="steps stagger">
+      <div class="step">
+        <div class="step-num">01</div>
+        <div class="step-icon-wrap">
+          <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+        </div>
+        <h3 data-i18n="intro.s1.t">Notizen ablegen</h3>
+        <p data-i18n="intro.s1.d">Du oder die KI speichert Gedanken, Fakten und Entscheidungen als kurze Notizen.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">02</div>
+        <div class="step-icon-wrap">
+          <svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><line x1="8.7" y1="10.7" x2="15.3" y2="7.3"/><line x1="8.7" y1="13.3" x2="15.3" y2="16.7"/></svg>
+        </div>
+        <h3 data-i18n="intro.s2.t">Automatisch verknüpft</h3>
+        <p data-i18n="intro.s2.d">Brain verbindet verwandte Notizen zu einem Wissensnetz — ganz ohne manuelles Sortieren.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">03</div>
+        <div class="step-icon-wrap">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </div>
+        <h3 data-i18n="intro.s3.t">Im richtigen Moment parat</h3>
+        <p data-i18n="intro.s3.d">Stellt die KI eine Frage, liefert Brain die passendsten Notizen zurück — kompakt und sparsam.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section id="how">
+  <div class="section-wrap">
+    <div class="section-header centered reveal">
+      <div class="overline" data-i18n="how.over">Wie es funktioniert</div>
+      <h2 data-i18n="how.h2">Ein Query. Drei Suchpfade. Eine Antwort.</h2>
+      <div class="rule centered"></div>
+      <p class="section-sub" style="margin-top:1.25rem" data-i18n="how.sub">Brain kombiniert drei Suchtechnologien in einer einzigen SQLite-Datei — für maximale Relevanz bei minimaler Latenz.</p>
+    </div>
+
+    <div class="steps stagger">
+      <div class="step">
+        <div class="step-num">01</div>
+        <div class="step-icon-wrap">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </div>
+        <h3 data-i18n="s1.t">Anfrage</h3>
+        <p data-i18n="s1.d">KI-Agent oder Nutzer stellt eine natürlichsprachliche Frage — via MCP-Tool oder REST-API.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">02</div>
+        <div class="step-icon-wrap">
+          <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+        </div>
+        <h3 data-i18n="s2.t">Hybrid-Suche</h3>
+        <p data-i18n="s2.d">Brain sucht parallel: Graph-Traversal, FTS5-Volltext und bge-m3-Vektorähnlichkeit — alles lokal, alles privat.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">03</div>
+        <div class="step-icon-wrap">
+          <svg viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        </div>
+        <h3 data-i18n="s3.t">Reranking</h3>
+        <p data-i18n="s3.d">Treffer werden nach Relevanz neu sortiert und auf ein Token-Budget zugeschnitten — kein Context-Overflow.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">04</div>
+        <div class="step-icon-wrap">
+          <svg viewBox="0 0 24 24"><polyline points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        </div>
+        <h3 data-i18n="s4.t">Antwort</h3>
+        <p data-i18n="s4.d">Komprimierte, gerankter Knoten-Zusammenfassungen landen direkt im KI-Kontext — sofort nutzbar.</p>
+      </div>
+    </div>
+
+    <!-- Architecture flow -->
+    <div class="reveal" style="margin-top:3rem">
+      <div class="flow">
+        <div class="flow-node">KI-Agent<sub>MCP Client</sub></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node">HTTP / stdio<sub>MCP Transport</sub></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node core">Brain<sub>Node.js · Express</sub></div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-node">brain.db<sub>SQLite WAL</sub></div>
+      </div>
+      <div class="flow flow-row2">
+        <div class="flow-node">Graph<sub>Knoten + Kanten</sub></div>
+        <div class="flow-arrow">+</div>
+        <div class="flow-node">FTS5<sub>Volltext-Index</sub></div>
+        <div class="flow-arrow">+</div>
+        <div class="flow-node">sqlite-vec<sub>Embeddings</sub></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3D GRAPH DEMO (Bild) -->
+<section id="demo3d">
+  <div class="section-wrap">
+    <div class="section-header centered reveal">
+      <div class="overline" data-i18n="demo.over">Visualisierung</div>
+      <h2 data-i18n="demo.h2">Der Graph in Aktion</h2>
+      <div class="rule centered"></div>
+      <p class="section-sub" style="margin-top:1.25rem" data-i18n="demo.sub">Eine Simulation des Brain-Graphen — Knoten, Kanten und semantische Verbindungen, interaktiv erkundbar.</p>
+    </div>
+    <div id="graph-canvas-container">
+      <canvas id="graph-canvas"></canvas>
+      <div class="graph-label" data-i18n="demo.lbl">Simulation — echte Ansicht auf Port 3000</div>
+    </div>
+  </div>
+</section>
+
+<!-- TOKEN COMPARISON (Rechnung) -->
+<section id="tokens">
+  <div class="section-wrap">
+    <div class="section-header centered reveal">
+      <div class="overline" data-i18n="tok.over">Token-Effizienz</div>
+      <h2 data-i18n="tok.h2">Mehr Wissen. Weniger Token.</h2>
+      <div class="rule centered"></div>
+      <p class="section-sub" style="margin-top:1.25rem" data-i18n="tok.sub">brain_recall liefert 10 gerankter Treffer für 309 Token — gemessen, nicht geschätzt. Das ist weniger als ein einziges 30-Zeilen-Markdown-File.</p>
+    </div>
+
+    <div class="tok-bars reveal" id="tok-bars">
+      <div class="tok-row">
+        <div class="tok-label"><span data-i18n="tok.l1a">Kein Memory</span><em data-i18n="tok.l1b">Code re-lesen</em></div>
+        <div class="tok-track"><div class="tok-bar tok-bar--none" data-pct="100"></div></div>
+        <div class="tok-val">~4.500 Tok</div>
+      </div>
+      <div class="tok-row">
+        <div class="tok-label"><span data-i18n="tok.l2a">.md-Dateien</span><em data-i18n="tok.l2b">ungefiltert</em></div>
+        <div class="tok-track"><div class="tok-bar tok-bar--md" data-pct="23.8"></div></div>
+        <div class="tok-val">~1.070 Tok</div>
+      </div>
+      <div class="tok-row tok-row--brain">
+        <div class="tok-label"><span>Brain recall</span><em>10 Treffer</em></div>
+        <div class="tok-track tok-track--brain"><div class="tok-bar tok-bar--brain" data-pct="6.9"></div></div>
+        <div class="tok-val tok-val--brain">309 Tok ✓</div>
+      </div>
+    </div>
+
+    <div class="tok-stats stagger">
+      <div class="tok-stat">
+        <div class="tok-stat-n">−71%</div>
+        <div class="tok-stat-l" data-i18n="tok.s1">vs. .md-Dateien</div>
+      </div>
+      <div class="tok-divider"></div>
+      <div class="tok-stat">
+        <div class="tok-stat-n">−93%</div>
+        <div class="tok-stat-l" data-i18n="tok.s2">vs. kein Memory</div>
+      </div>
+      <div class="tok-divider"></div>
+      <div class="tok-stat">
+        <div class="tok-stat-n alt">6×</div>
+        <div class="tok-stat-l" data-i18n="tok.s3">mehr Wissen im Graph</div>
+      </div>
+    </div>
+
+    <p class="tok-note" data-i18n="tok.note">* Messung 2026-06-13</p>
+  </div>
+</section>
+
+</div><!-- /tp-intro -->
+
+<!-- ════════ TAB 2: FEATURES & TECHNIK ════════ -->
+<div class="tabpanel" id="tp-features">
+
+<!-- FEATURES -->
+<section id="features">
+  <div class="section-wrap">
+    <div class="section-header reveal">
+      <div class="overline" data-i18n="feat.over">Features</div>
+      <h2 data-i18n="feat.h2">Alles drin. Nichts fehlt.</h2>
+      <div class="rule"></div>
+      <p class="section-sub" style="margin-top:1.25rem" data-i18n="feat.sub">Brain wurde von Grund auf als KI-Speicher konzipiert — nicht als nachgerüstetes Datenbank-Wrapper.</p>
+    </div>
+
+    <div class="features-grid stagger">
+      <div class="feat">
+        <div class="feat-icon-wrap">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><line x1="12" y1="7" x2="5" y2="17"/><line x1="12" y1="7" x2="19" y2="17"/><line x1="5" y1="19" x2="19" y2="19"/></svg>
+        </div>
+        <h3 data-i18n="f1.t">Knowledge Graph</h3>
+        <p data-i18n="f1.d">Knoten und typisierte Kanten bilden ein echtes semantisches Netz. Beziehungen zwischen Konzepten werden explizit gespeichert und traversiert.</p>
+        <span class="feat-tag">GraphRAG</span>
+      </div>
+      <div class="feat">
+        <div class="feat-icon-wrap">
+          <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <h3 data-i18n="f2.t">Lokale Embeddings</h3>
+        <p data-i18n="f2.d">bge-m3 läuft in-process mit Transformers.js — kein Cloud-API-Call, kein Privacy-Leak. Deine Daten verlassen die Maschine nicht.</p>
+        <span class="feat-tag">100% lokal</span>
+      </div>
+      <div class="feat">
+        <div class="feat-icon-wrap">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </div>
+        <h3 data-i18n="f3.t">Versionierung &amp; Backup</h3>
+        <p data-i18n="f3.d">Jede Änderung wird versioniert. Bis zu 72 stündliche Snapshots. Revert mit einem einzigen API-Call.</p>
+        <span class="feat-tag">Auto-Backup</span>
+      </div>
+      <div class="feat">
+        <div class="feat-icon-wrap">
+          <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        </div>
+        <h3 data-i18n="f4.t">KI-agnostisch</h3>
+        <p data-i18n="f4.d">17 MCP-Tools, OpenAPI 3.1-Spec und OpenAI-Function-Calling-Format eingebaut. Claude Code, ChatGPT, Gemini, LangChain — jede KI verbindet sich nativ.</p>
+        <span class="feat-tag">MCP · REST · OpenAPI</span>
+      </div>
+      <div class="feat">
+        <div class="feat-icon-wrap">
+          <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        </div>
+        <h3 data-i18n="f5.t">Token-Budget-Aware</h3>
+        <p data-i18n="f5.d">Die Recall-API liefert Antworten innerhalb eines definierten Token-Budgets. Der <span class="inline-code" style="padding:0.1rem 0.4rem">charsPerToken</span>-Parameter kalibriert die Schätzung für verschiedene Tokenizer — kompatibel mit GPT-4, Claude, Gemini und lokalen Modellen.</p>
+        <span class="feat-tag">Reranking · Multi-Model</span>
+      </div>
+      <div class="feat">
+        <div class="feat-icon-wrap">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        </div>
+        <h3 data-i18n="f6.t">PWA &amp; 3D-Graph</h3>
+        <p data-i18n="f6.d">Interaktive Three.js-3D-Visualisierung des Wissensgraphen. Als PWA auf allen Geräten im Heimnetz erreichbar.</p>
+        <span class="feat-tag">Three.js · Service Worker</span>
+      </div>
+      <div class="feat">
+        <div class="feat-icon-wrap">
+          <svg viewBox="0 0 24 24"><path d="M12 2v6"/><path d="M12 22v-6"/><path d="M4.93 10.93l1.41 1.41"/><path d="M17.66 11.66l1.41-1.41"/><circle cx="12" cy="14" r="4"/></svg>
+        </div>
+        <h3 data-i18n="f7.t">Gärtner — Selbstpflege</h3>
+        <p data-i18n="f7.d">Ein deterministischer Hintergrund-Prozess pflegt den Graphen täglich: findet Waisen, tote Wikilinks und Duplikate, verlinkt ähnliche Knoten automatisch — komplett ohne KI-Token.</p>
+        <span class="feat-tag">gardener.js · 0 Token</span>
+      </div>
+      <div class="feat">
+        <div class="feat-icon-wrap">
+          <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        </div>
+        <h3 data-i18n="f8.t">Wikilinks &amp; Auto-Edges</h3>
+        <p data-i18n="f8.d"><span class="inline-code" style="padding:0.1rem 0.4rem">[[Wikilinks]]</span> im Inhalt werden beim Speichern automatisch zu echten Kanten aufgelöst. Semantisch ähnliche Knoten schlägt Brain als Verbindung vor.</p>
+        <span class="feat-tag">Auto-Linking</span>
+      </div>
+      <div class="feat">
+        <div class="feat-icon-wrap">
+          <svg viewBox="0 0 24 24"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><line x1="8.7" y1="10.7" x2="15.3" y2="7.3"/><line x1="8.7" y1="13.3" x2="15.3" y2="16.7"/></svg>
+        </div>
+        <h3 data-i18n="f9.t">Graph-Expansion &amp; Frecency</h3>
+        <p data-i18n="f9.d">Recall holt auf Wunsch die 1-Hop-Nachbarn der besten Treffer dazu. Ein Frecency-Boost gewichtet häufig &amp; kürzlich genutzte Knoten höher — Relevanz, die mitlernt.</p>
+        <span class="feat-tag">expand=true · Frecency</span>
+      </div>
+      <div class="feat">
+        <div class="feat-icon-wrap">
+          <svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        </div>
+        <h3 data-i18n="f10.t">Auto-Capture &amp; Inbox</h3>
+        <p data-i18n="f10.d">Ein SessionEnd-Hook extrahiert automatisch dauerhaftes Wissen aus KI-Transcripts — vollständig lokal per Ollama, kein Cloud-Account nötig. Kandidaten landen in der Inbox zur Überprüfung; jede Entscheidung wird als gelabeltes Trainingsbeispiel gespeichert.</p>
+        <span class="feat-tag">Ollama · Lokal · Fine-Tune</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- EVAL HARNESS -->
+<section id="eval">
+  <div class="section-wrap">
+    <div class="section-header centered reveal">
+      <div class="overline" data-i18n="eval.over">Eval-Harness</div>
+      <h2 data-i18n="eval.h2">Retrieval-Qualität. Messbar. Reproduzierbar.</h2>
+      <div class="rule centered"></div>
+      <p class="section-sub" style="margin-top:1.25rem" data-i18n="eval.sub">Brain bringt einen eingebauten Eval-Harness: kuratierte Gold-Queries messen objektiv, wie gut die verschiedenen Suchvarianten wirklich abschneiden.</p>
+    </div>
+
+    <div class="reveal" style="max-width:780px;margin:0 auto">
+      <div class="code-header">
+        <button class="tab-btn active" onclick="showEvalTab('bench', event)" data-i18n="eval.tab1">Benchmark</button>
+        <button class="tab-btn" onclick="showEvalTab('run', event)" data-i18n="eval.tab2">Ausführen</button>
+      </div>
+      <div class="code-block">
+        <div class="tab-content active" id="tab-eval-bench">
+          <pre><span class="c-comment"># Varianten-Vergleich — 20 Gold-Queries, DE Paraphrasen</span>
+<span class="c-comment">Variante           S@1    S@3    S@5    R@5    MRR   ms/q</span>
+<span class="c-comment">──────────────────────────────────────────────────────────</span>
+<span class="c-key">semantic      </span>    <span class="c-key">0.85</span>   <span class="c-key">1.00</span>   <span class="c-key">1.00</span>   <span class="c-num">0.95</span>   <span class="c-key">0.93</span>     <span class="c-num">69</span>
+<span class="c-cmd">hybrid        </span>    <span class="c-num">0.75</span>   <span class="c-key">1.00</span>   <span class="c-key">1.00</span>   <span class="c-num">0.95</span>   <span class="c-num">0.86</span>     <span class="c-num">67</span>
+<span class="c-cmd">hybrid+rerank </span>    <span class="c-num">0.75</span>   <span class="c-num">0.95</span>   <span class="c-num">0.95</span>   <span class="c-num">0.93</span>   <span class="c-num">0.85</span>   <span class="c-num">2324</span>
+<span class="c-comment">keyword       </span>    <span class="c-str">0.00</span>   <span class="c-str">0.00</span>   <span class="c-str">0.00</span>   <span class="c-str">0.00</span>   <span class="c-str">0.00</span>      <span class="c-num">0</span>
+
+<span class="c-comment"># S@k = Success@k  ·  R@5 = Recall@5  ·  MRR = Mean Reciprocal Rank@10</span></pre>
+        </div>
+        <div class="tab-content" id="tab-eval-run">
+          <pre><span class="c-comment"># Alle 7 Varianten gegen kuratiertes Gold-Set</span>
+<span class="c-cmd">npm run eval</span>
+
+<span class="c-comment"># Bestimmte Varianten mit Miss-Analyse</span>
+<span class="c-cmd">node eval/run-eval.js</span> \
+  <span class="c-flag">--variants</span> <span class="c-str">hybrid,hybrid+rerank</span> \
+  <span class="c-flag">--verbose</span>
+
+<span class="c-comment"># Gold-Set-Skelett aus bestehenden Knoten generieren</span>
+<span class="c-cmd">npm run eval:suggest</span>
+
+<span class="c-comment"># Ergebnisse: eval/results/&lt;timestamp&gt;.json + Δ zum letzten Run</span></pre>
+        </div>
+      </div>
+    </div>
+
+    <div class="steps stagger" style="margin-top:3rem">
+      <div class="step">
+        <div class="step-num">01</div>
+        <div class="step-icon-wrap">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        </div>
+        <h3 data-i18n="eval.i1.t">Semantik ist unverzichtbar</h3>
+        <p data-i18n="eval.i1.d">FTS5-Keyword-Suche liefert 0 % bei Paraphrase-Queries — bge-m3 überbrückt Sprach- und Formulierungsunterschiede. Ohne Embeddings kein brauchbares Retrieval.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">02</div>
+        <div class="step-icon-wrap">
+          <svg viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+        </div>
+        <h3 data-i18n="eval.i2.t">Frecency-Tuning: +200 % S@1</h3>
+        <p data-i18n="eval.i2.d">Der originale Frecency-Boost ließ einen vielgenutzten Knoten jede Query dominieren. Nach Reduzierung und Cap bei 1.1× stieg Hybrid-S@1 von 0.25 auf 0.75.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">03</div>
+        <div class="step-icon-wrap">
+          <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        </div>
+        <h3 data-i18n="eval.i3.t">7 Varianten, ein Befehl</h3>
+        <p data-i18n="eval.i3.d">keyword, semantic, hybrid, nofrec, +rerank, +expand und Kombinationen in einem Lauf. Ergebnisse persistiert mit automatischen Deltas zum letzten Run.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TECH STACK -->
+<section id="stack">
+  <div class="section-wrap">
+    <div class="section-header centered reveal">
+      <div class="overline" data-i18n="st.over">Tech Stack</div>
+      <h2 data-i18n="st.h2">Gebaut auf bewährten Grundlagen</h2>
+    </div>
+    <div class="stack-grid stagger">
+      <div class="stack-item">
+        <div class="stack-icon">
+          <svg viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        </div>
+        <div class="stack-name">Node.js</div>
+        <div class="stack-role" data-i18n="st1">Runtime</div>
+      </div>
+      <div class="stack-item">
+        <div class="stack-icon">
+          <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+        </div>
+        <div class="stack-name">SQLite</div>
+        <div class="stack-role" data-i18n="st2">WAL · FTS5 · Vec</div>
+      </div>
+      <div class="stack-item">
+        <div class="stack-icon">
+          <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        </div>
+        <div class="stack-name">bge-m3</div>
+        <div class="stack-role" data-i18n="st3">Embeddings</div>
+      </div>
+      <div class="stack-item">
+        <div class="stack-icon">
+          <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        </div>
+        <div class="stack-name">MCP</div>
+        <div class="stack-role" data-i18n="st4">HTTP · stdio</div>
+      </div>
+      <div class="stack-item">
+        <div class="stack-icon">
+          <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+        </div>
+        <div class="stack-name">Three.js</div>
+        <div class="stack-role" data-i18n="st5">3D</div>
+      </div>
+      <div class="stack-item">
+        <div class="stack-icon">
+          <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        </div>
+        <div class="stack-name">systemd</div>
+        <div class="stack-role" data-i18n="st6">Service</div>
+      </div>
+      <div class="stack-item">
+        <div class="stack-icon">
+          <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+        </div>
+        <div class="stack-name">Docker</div>
+        <div class="stack-role" data-i18n="st7">Container</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+</div><!-- /tp-features -->
+
+<!-- ════════ TAB 3: INSTALLATION ════════ -->
+<div class="tabpanel" id="tp-install">
+
+<!-- INSTALLATION -->
+<section id="install">
+  <div class="section-wrap narrow">
+    <div class="section-header reveal">
+      <div class="overline" data-i18n="inst.over">Installation</div>
+      <h2 data-i18n="inst.h2">In Minuten startklar.</h2>
+      <div class="rule"></div>
+      <p class="section-sub" style="margin-top:1.25rem" data-i18n="inst.sub">Brain läuft vollständig lokal — kein Cloud-Account, kein Abo. Wähle deinen Weg:</p>
+    </div>
+
+    <!-- Empfohlen: KI installiert selbst -->
+    <div class="ai-install reveal" style="margin-top:2.5rem">
+      <div class="ai-install-head">
+        <span class="ai-install-badge" data-i18n="inst.ai.badge">Empfohlen</span>
+        <h3 data-i18n="inst.ai.h">Lass es die KI für dich einrichten</h3>
+      </div>
+      <p data-i18n="inst.ai.p">Du musst nichts selbst tippen: Kopiere diesen Prompt in Claude Code (oder einen KI-Agenten mit Shell-Zugriff). Die KI klont, installiert und startet Brain selbst — und registriert sich anschließend als MCP-Server.</p>
+      <div class="prompt-box">
+        <button class="copy-btn" onclick="copyPrompt(this)" data-i18n="inst.ai.copy">kopieren</button>
+        <pre id="ai-prompt" data-i18n="inst.ai.prompt">Installiere und starte Brain auf diesem Rechner:
+1. Klone https://github.com/pquandel2-alt/pq_brain und führe `npm install` aus.
+2. Richte Brain als systemd-Service ein (setup-service.sh) — Autostart, Port 3000.
+3. Registriere Brain als MCP-Server (HTTP, http://localhost:3000/mcp) in meiner Client-Konfiguration.
+4. Lege beim ersten Lauf einen Startknoten an und teste brain_recall.
+Sag mir Bescheid, sobald http://localhost:3000/api/health "ok" liefert.</pre>
+      </div>
+    </div>
+
+    <div class="manual-head" data-i18n="inst.manual.h">— oder selbst installieren —</div>
+
+    <div class="reveal" style="margin-top:0">
+      <details class="install-block">
+        <summary>
+          <span class="install-icon">
+            <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          </span>
+          <span data-i18n="inst.s1.title">systemd (Linux, empfohlen)</span>
+          <span class="install-badge">Node.js</span>
+          <span class="install-arrow">▶</span>
+        </summary>
+        <div class="install-body">
+          <div class="code-block">
+            <pre><span class="c-comment"># 1. Repo klonen</span>
+<span class="c-cmd">git clone</span> <span class="c-str">https://github.com/pquandel2-alt/pq_brain.git</span> <span class="c-flag">&amp;&amp;</span> <span class="c-cmd">cd</span> <span class="c-str">pq_brain</span>
+
+<span class="c-comment"># 2. Abhängigkeiten installieren</span>
+<span class="c-cmd">npm install</span>
+
+<span class="c-comment"># 3. systemd-Service einrichten (Auto-Start beim Boot)</span>
+<span class="c-cmd">sudo bash</span> <span class="c-str">setup-service.sh</span>
+
+<span class="c-comment"># Beim ersten Start lädt Brain das bge-m3-Modell (~570 MB)</span>
+<span class="c-comment"># Danach erreichbar unter http://localhost:3000</span>
+
+<span class="c-comment"># Service steuern</span>
+<span class="c-cmd">sudo systemctl</span> <span class="c-flag">start</span>|<span class="c-flag">stop</span>|<span class="c-flag">status</span> <span class="c-str">pq-brain</span></pre>
+          </div>
+        </div>
+      </details>
+      <details class="install-block">
+        <summary>
+          <span class="install-icon">
+            <svg viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          </span>
+          <span data-i18n="inst.s2.title">Docker</span>
+          <span class="install-badge">Container</span>
+          <span class="install-arrow">▶</span>
+        </summary>
+        <div class="install-body">
+          <div class="code-block">
+            <pre><span class="c-comment"># 1. Repo klonen</span>
+<span class="c-cmd">git clone</span> <span class="c-str">https://github.com/pquandel2-alt/pq_brain.git</span> <span class="c-flag">&amp;&amp;</span> <span class="c-cmd">cd</span> <span class="c-str">pq_brain</span>
+
+<span class="c-comment"># 2. Container starten (Daten persistent im Volume brain-data)</span>
+<span class="c-cmd">docker compose up -d</span>
+
+<span class="c-comment"># Beim ersten Start lädt Brain das bge-m3-Modell (~570 MB)</span>
+<span class="c-comment"># Healthcheck start-period: 180 s — Danach unter http://localhost:3000</span>
+
+<span class="c-comment"># Logs und Steuerung</span>
+<span class="c-cmd">docker compose logs -f</span>
+<span class="c-cmd">docker compose down</span></pre>
+          </div>
+        </div>
+      </details>
+      <details class="install-block">
+        <summary>
+          <span class="install-icon">
+            <svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+          </span>
+          <span data-i18n="inst.s3.title">Auto-Capture (Claude Code)</span>
+          <span class="install-badge">SessionEnd</span>
+          <span class="install-arrow">▶</span>
+        </summary>
+        <div class="install-body">
+          <div class="code-block">
+            <pre><span class="c-comment"># 1. Hook installieren</span>
+<span class="c-cmd">cp</span> <span class="c-str">examples/hooks/brain-capture.sh</span> <span class="c-str">~/.claude/hooks/</span>
+<span class="c-cmd">chmod</span> <span class="c-flag">+x</span> <span class="c-str">~/.claude/hooks/brain-capture.sh</span>
+
+<span class="c-comment"># 2. Lokales Modell setzen (kein Cloud-Account nötig)</span>
+<span class="c-key">BRAIN_CAPTURE_BACKEND</span>=<span class="c-str">ollama</span>
+<span class="c-key">BRAIN_CAPTURE_OLLAMA_MODEL</span>=<span class="c-str">qwen2.5:3b</span>   <span class="c-comment"># oder llama3.2, phi4 …</span>
+
+<span class="c-comment"># 3. In ~/.claude/settings.json eintragen</span>
+{
+  <span class="c-key">"hooks"</span>: {
+    <span class="c-key">"SessionEnd"</span>: [{
+      <span class="c-key">"hooks"</span>: [{ <span class="c-key">"type"</span>: <span class="c-str">"command"</span>,
+        <span class="c-key">"command"</span>: <span class="c-str">"~/.claude/hooks/brain-capture.sh"</span> }]
+    }]
+  }
+}
+
+<span class="c-comment"># Claude-Code-Nutzer können alternativ BACKEND=claude setzen</span></pre>
+          </div>
+        </div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- API -->
+<section id="api">
+  <div class="section-wrap narrow">
+    <div class="section-header reveal">
+      <div class="overline" data-i18n="api.over">REST API</div>
+      <h2 data-i18n="api.h2">Einfach. Direkt. Mächtig.</h2>
+      <div class="rule"></div>
+      <p class="section-sub" style="margin-top:1.25rem" data-i18n="api.sub">Vollständige REST-API für direkten Zugriff auf alle Brain-Funktionen — neben den nativen MCP-Tools.</p>
+    </div>
+
+    <div class="reveal">
+      <div class="code-header">
+        <button class="tab-btn active" onclick="showTab('recall')">recall</button>
+        <button class="tab-btn" onclick="showTab('create')">create</button>
+        <button class="tab-btn" onclick="showTab('briefing')">briefing</button>
+        <button class="tab-btn" onclick="showTab('inbox')">inbox</button>
+      </div>
+      <div class="code-block">
+        <div class="tab-content active" id="tab-recall">
+          <pre><span class="c-comment"># Gerankter Abruf im Token-Budget</span>
+<span class="c-cmd">curl</span> <span class="c-str">"http://localhost:3000/api/recall"</span> \
+  <span class="c-flag">-G</span> \
+  <span class="c-flag">--data-urlencode</span> <span class="c-str">"q=Was ist Brain?"</span> \
+  <span class="c-flag">-d</span> <span class="c-str">"budget=2000"</span> \
+  <span class="c-flag">-d</span> <span class="c-str">"rerank=true"</span>
+
+<span class="c-comment"># Response</span>
+{
+  <span class="c-key">"query"</span>:         <span class="c-str">"Was ist Brain?"</span>,
+  <span class="c-key">"count"</span>:         <span class="c-num">4</span>,
+  <span class="c-key">"usedTokensEst"</span>: <span class="c-num">847</span>,
+  <span class="c-key">"results"</span>:       [...]
+}</pre>
+        </div>
+        <div class="tab-content" id="tab-create">
+          <pre><span class="c-comment"># Knoten anlegen (mit Auto-Dedup)</span>
+<span class="c-cmd">curl</span> <span class="c-flag">-X POST</span> <span class="c-str">"http://localhost:3000/api/nodes"</span> \
+  <span class="c-flag">-H</span> <span class="c-str">"Content-Type: application/json"</span> \
+  <span class="c-flag">-d</span> <span class="c-str">'{
+  "label":   "Projekt-Idee",
+  "type":    "note",
+  "content": "...",
+  "tags":    ["projekt", "idee"]
+}'</span>
+
+<span class="c-comment"># Knoten aktualisieren</span>
+<span class="c-cmd">curl</span> <span class="c-flag">-X PUT</span> <span class="c-str">"http://localhost:3000/api/nodes/&lt;id&gt;"</span> \
+  <span class="c-flag">-H</span> <span class="c-str">"Content-Type: application/json"</span> \
+  <span class="c-flag">-d</span> <span class="c-str">'{"content": "Aktualisierter Inhalt"}'</span></pre>
+        </div>
+        <div class="tab-content" id="tab-briefing">
+          <pre><span class="c-comment"># Session-Kontext für jeden Agenten (ein Aufruf)</span>
+<span class="c-cmd">curl</span> <span class="c-str">"http://localhost:3000/api/briefing"</span>
+
+<span class="c-comment"># Als JSON (z.B. für OpenAI SDK / LangChain)</span>
+<span class="c-cmd">curl</span> <span class="c-str">"http://localhost:3000/api/briefing?format=json"</span>
+
+<span class="c-comment"># OpenAPI 3.1-Spec (für ChatGPT Custom GPT Actions)</span>
+<span class="c-cmd">curl</span> <span class="c-str">"http://localhost:3000/openapi.json"</span>
+
+<span class="c-comment"># Tool-Katalog im OpenAI Function-Calling-Format</span>
+<span class="c-cmd">curl</span> <span class="c-str">"http://localhost:3000/api/tools?format=openai"</span></pre>
+        </div>
+        <div class="tab-content" id="tab-inbox">
+          <pre><span class="c-comment"># Offene Inbox-Kandidaten anzeigen</span>
+<span class="c-cmd">curl</span> <span class="c-str">"http://localhost:3000/api/inbox"</span>
+
+<span class="c-comment"># Kandidat annehmen (wird dauerhafter Knoten)</span>
+<span class="c-cmd">curl</span> <span class="c-flag">-X POST</span> <span class="c-str">"http://localhost:3000/api/inbox/&lt;id&gt;/accept"</span>
+
+<span class="c-comment"># Trainingsdaten exportieren (eine Entscheidung pro Zeile)</span>
+<span class="c-cmd">curl</span> <span class="c-str">"http://localhost:3000/api/inbox/decisions?format=jsonl"</span>
+
+<span class="c-comment"># Response — je Zeile: accepted | rejected | expired</span>
+{<span class="c-key">"label"</span>:<span class="c-str">"..."</span>, <span class="c-key">"content"</span>:<span class="c-str">"..."</span>, <span class="c-key">"decision"</span>:<span class="c-str">"accepted"</span>, <span class="c-key">"decided_at"</span>:<span class="c-str">"..."</span>}</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- MCP INTEGRATION -->
+<section id="mcp">
+  <div class="section-wrap">
+    <div class="mcp-grid">
+      <div class="mcp-tools reveal stagger">
+        <div class="mcp-chip">brain_briefing</div>
+        <div class="mcp-chip">brain_recall</div>
+        <div class="mcp-chip">brain_get</div>
+        <div class="mcp-chip">brain_search</div>
+        <div class="mcp-chip">brain_index</div>
+        <div class="mcp-chip">brain_create_node</div>
+        <div class="mcp-chip">brain_update_node</div>
+        <div class="mcp-chip">brain_link</div>
+        <div class="mcp-chip">brain_history</div>
+        <div class="mcp-chip">brain_delete_node</div>
+        <div class="mcp-chip">brain_revert</div>
+        <div class="mcp-chip">brain_suggest_links</div>
+        <div class="mcp-chip">brain_health_report</div>
+        <div class="mcp-chip">brain_maintenance</div>
+        <div class="mcp-chip">brain_neighbors</div>
+        <div class="mcp-chip">brain_mark_used</div>
+        <div class="mcp-chip">brain_bulk_create</div>
+        <div class="mcp-chip">brain_inbox</div>
+      </div>
+      <div class="mcp-text reveal">
+        <div class="overline" data-i18n="mcp.over">KI-Integration</div>
+        <h3 data-i18n="mcp.h3">Native MCP-Tools</h3>
+        <div class="rule" style="margin-bottom:1.5rem"></div>
+        <p data-i18n="mcp.p1"><span class="inline-code" style="padding:0.1rem 0.4rem">brain_briefing</span> lädt beim Session-Start kompakten Kontext in einen Aufruf — Startknoten, verlinkte Nachbarn, Graph-Stats. Funktioniert mit jeder KI: Claude Code, ChatGPT, Gemini, LangChain und mehr.</p>
+        <p data-i18n="mcp.p2">Neue Erkenntnisse werden live zurückgeschrieben. Brain wächst mit jeder Konversation als dauerhafter, privater Wissensspeicher — unabhängig vom KI-Anbieter.</p>
+        <span class="inline-code">localhost:3000/mcp</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+</div><!-- /tp-install -->
+
+<!-- CONTACT MODAL -->
+<div id="contact-overlay" onclick="if(event.target===this)closeContact()">
+  <div class="contact-box">
+    <button class="contact-close" onclick="closeContact()" aria-label="Schließen">&#10005;</button>
+    <div class="overline" data-i18n="contact.over">Kontakt</div>
+    <h2 data-i18n="contact.h2">Schreib mir</h2>
+    <p class="section-sub" data-i18n="contact.sub">Fragen, Feedback oder Interesse an Brain? Sende mir direkt eine Nachricht.</p>
+    <form id="contact-form" onsubmit="return sendContact(event)">
+      <div class="field">
+        <label for="cf-name" data-i18n="contact.name">Name</label>
+        <input type="text" id="cf-name" name="name" required>
+      </div>
+      <div class="field">
+        <label for="cf-email" data-i18n="contact.email">Deine E-Mail</label>
+        <input type="email" id="cf-email" name="email" required>
+      </div>
+      <div class="field">
+        <label for="cf-msg" data-i18n="contact.msg">Nachricht</label>
+        <textarea id="cf-msg" name="message" required></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary" data-i18n="contact.send">Nachricht senden</button>
+    </form>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo"><span class="accent">Brain</span></div>
+  <div style="margin-bottom:0.4rem">
+    <span data-i18n="foot.tag">Persönlicher Knowledge-Graph für KI-Agenten</span>
+  </div>
+  <div>
+    <a href="https://github.com/pquandel2-alt/pq_brain" target="_blank">GitHub</a>
+    &nbsp;·&nbsp;
+    <span data-i18n="foot.built">Gebaut mit</span> Node.js, SQLite, Three.js
+    &nbsp;·&nbsp;
+    <span data-i18n="foot.priv">100% lokal &amp; privat</span>
+  </div>
+  <div style="margin-top:0.8rem">
+    <a href="impressum.html" data-i18n="foot.imprint">Impressum</a>
+    &nbsp;·&nbsp;
+    <a href="datenschutz.html" data-i18n="foot.privacy">Datenschutz</a>
+  </div>
+</footer>
+
+<script>
+/* ══════════════════════════════════════════════
+   I18N
+══════════════════════════════════════════════ */
+const T = {
+  de: {
+    "nav.how":"Wie es funktioniert","nav.features":"Features","nav.api":"API","nav.mcp":"Integration","nav.contact":"Kontakt",
+    "hero.eyebrow":"Persistent AI Memory",
+    "hero.h1a":"Dein KI-Gedächtnis.",
+    "hero.h1b":"Privat. Persistent. Intelligent.",
+    "hero.lead":"Brain ist ein persönlicher Knowledge-Graph-Server mit hybridem Speicher — Graph, Volltext und Vektoren in einer einzigen Datei. Lokal. Privat. Blitzschnell. Für jede KI nutzbar.",
+    "hero.cta1":"Wie es funktioniert","hero.cta2":"Features","hero.cta3":"Kontakt",
+    "contact.over":"Kontakt","contact.h2":"Schreib mir",
+    "contact.sub":"Fragen, Feedback oder Interesse an Brain? Sende mir direkt eine Nachricht.",
+    "contact.name":"Name","contact.email":"Deine E-Mail","contact.msg":"Nachricht","contact.send":"Nachricht senden",
+    "m1":"Hybrid Memory","m2":"Lokal & Privat","m3":"MCP Tools","m4":"Netzwerk-Zugriff",
+    "how.over":"Wie es funktioniert",
+    "how.h2":"Ein Query. Drei Suchpfade. Eine Antwort.",
+    "how.sub":"Brain kombiniert drei Suchtechnologien in einer einzigen SQLite-Datei — für maximale Relevanz bei minimaler Latenz.",
+    "s1.t":"Anfrage","s1.d":"KI-Agent oder Nutzer stellt eine natürlichsprachliche Frage — via MCP-Tool oder REST-API.",
+    "s2.t":"Hybrid-Suche","s2.d":"Brain sucht parallel: Graph-Traversal, FTS5-Volltext und bge-m3-Vektorähnlichkeit — alles lokal, alles privat.",
+    "s3.t":"Reranking","s3.d":"Treffer werden nach Relevanz neu sortiert und auf ein Token-Budget zugeschnitten — kein Context-Overflow.",
+    "s4.t":"Antwort","s4.d":"Komprimierte, gerankter Knoten-Zusammenfassungen landen direkt im KI-Kontext — sofort nutzbar.",
+    "feat.over":"Features","feat.h2":"Alles drin. Nichts fehlt.",
+    "feat.sub":"Brain wurde von Grund auf als KI-Speicher konzipiert — nicht als nachgerüstetes Datenbank-Wrapper.",
+    "f1.t":"Knowledge Graph","f1.d":"Knoten und typisierte Kanten bilden ein echtes semantisches Netz. Beziehungen zwischen Konzepten werden explizit gespeichert und traversiert.",
+    "f2.t":"Lokale Embeddings","f2.d":"bge-m3 läuft in-process mit Transformers.js — kein Cloud-API-Call, kein Privacy-Leak. Deine Daten verlassen die Maschine nicht.",
+    "f3.t":"Versionierung & Backup","f3.d":"Jede Änderung wird versioniert. Bis zu 72 stündliche Snapshots. Revert mit einem einzigen API-Call.",
+    "f4.t":"KI-agnostisch","f4.d":"18 MCP-Tools, OpenAPI 3.1-Spec und OpenAI-Function-Calling-Format eingebaut. Claude Code, ChatGPT, Gemini, LangChain — jede KI verbindet sich nativ.",
+    "f5.t":"Token-Budget-Aware","f5.d":"Die Recall-API liefert Antworten innerhalb eines definierten Token-Budgets. Der charsPerToken-Parameter kalibriert die Schätzung für verschiedene Tokenizer — kompatibel mit GPT-4, Claude, Gemini und lokalen Modellen.",
+    "f6.t":"PWA & 3D-Graph","f6.d":"Interaktive Three.js-3D-Visualisierung des Wissensgraphen. Als PWA auf allen Geräten im Heimnetz erreichbar.",
+    "f7.t":"Gärtner — Selbstpflege","f7.d":"Ein deterministischer Hintergrund-Prozess pflegt den Graphen täglich: findet Waisen, tote Wikilinks und Duplikate, verlinkt ähnliche Knoten automatisch — komplett ohne KI-Token.",
+    "f8.t":"Wikilinks & Auto-Edges","f8.d":"[[Wikilinks]] im Inhalt werden beim Speichern automatisch zu echten Kanten aufgelöst. Semantisch ähnliche Knoten schlägt Brain als Verbindung vor.",
+    "f9.t":"Graph-Expansion & Frecency","f9.d":"Recall holt auf Wunsch die 1-Hop-Nachbarn der besten Treffer dazu. Ein Frecency-Boost gewichtet häufig & kürzlich genutzte Knoten höher — Relevanz, die mitlernt.",
+    "f10.t":"Auto-Capture & Inbox","f10.d":"Ein SessionEnd-Hook extrahiert automatisch dauerhaftes Wissen aus KI-Transcripts — vollständig lokal per Ollama, kein Cloud-Account nötig. Kandidaten landen in der Inbox zur Überprüfung; jede Entscheidung wird als gelabeltes Trainingsbeispiel gespeichert.",
+    "st.over":"Tech Stack","st.h2":"Gebaut auf bewährten Grundlagen",
+    "st1":"Runtime","st2":"WAL · FTS5 · Vec","st3":"Embeddings","st4":"HTTP · stdio","st5":"3D","st6":"Service",
+    "api.over":"REST API","api.h2":"Einfach. Direkt. Mächtig.",
+    "api.sub":"Vollständige REST-API für direkten Zugriff auf alle Brain-Funktionen — neben den nativen MCP-Tools.",
+    "mcp.over":"KI-Integration","mcp.h3":"Native MCP-Tools",
+    "mcp.p1":"brain_briefing lädt beim Session-Start kompakten Kontext in einen Aufruf — Startknoten, verlinkte Nachbarn, Graph-Stats. Funktioniert mit jeder KI: Claude Code, ChatGPT, Gemini, LangChain und mehr.",
+    "mcp.p2":"Neue Erkenntnisse werden live zurückgeschrieben. Brain wächst mit jeder Konversation als dauerhafter, privater Wissensspeicher — unabhängig vom KI-Anbieter.",
+    "demo.over":"Visualisierung","demo.h2":"Der Graph in Aktion",
+    "demo.sub":"Eine Simulation des Brain-Graphen — Knoten, Kanten und semantische Verbindungen, interaktiv erkundbar.",
+    "demo.lbl":"Simulation — echte Ansicht auf Port 3000",
+    "nav.eval":"Qualität","nav.install":"Installation",
+    "st7":"Container",
+    "inst.over":"Installation","inst.h2":"In Minuten startklar.",
+    "inst.sub":"Brain läuft vollständig lokal — kein Cloud-Account, kein Abo. Wähle deinen Weg:",
+    "inst.s1.title":"systemd (Linux, empfohlen)","inst.s2.title":"Docker","inst.s3.title":"Auto-Capture (Claude Code)",
+    "eval.over":"Eval-Harness",
+    "eval.h2":"Retrieval-Qualität. Messbar. Reproduzierbar.",
+    "eval.sub":"Brain bringt einen eingebauten Eval-Harness: kuratierte Gold-Queries messen objektiv, wie gut die verschiedenen Suchvarianten wirklich abschneiden.",
+    "eval.tab1":"Benchmark","eval.tab2":"Ausführen",
+    "eval.i1.t":"Semantik ist unverzichtbar",
+    "eval.i1.d":"FTS5-Keyword-Suche liefert 0 % bei Paraphrase-Queries — bge-m3 überbrückt Sprach- und Formulierungsunterschiede. Ohne Embeddings kein brauchbares Retrieval.",
+    "eval.i2.t":"Frecency-Tuning: +200 % S@1",
+    "eval.i2.d":"Der originale Frecency-Boost ließ einen vielgenutzten Knoten jede Query dominieren. Nach Reduzierung und Cap bei 1.1× stieg Hybrid-S@1 von 0.25 auf 0.75.",
+    "eval.i3.t":"7 Varianten, ein Befehl",
+    "eval.i3.d":"keyword, semantic, hybrid, nofrec, +rerank, +expand und Kombinationen in einem Lauf. Ergebnisse persistiert mit automatischen Deltas zum letzten Run.",
+    "tok.over":"Token-Effizienz",
+    "tok.h2":"Mehr Wissen. Weniger Token.",
+    "tok.sub":"brain_recall liefert 10 gerankter Treffer für 309 Token — gemessen, nicht geschätzt. Das ist weniger als ein einziges 30-Zeilen-Markdown-File.",
+    "tok.l1a":"Kein Memory","tok.l1b":"Code re-lesen",
+    "tok.l2a":".md-Dateien","tok.l2b":"ungefiltert",
+    "tok.s1":"vs. .md-Dateien","tok.s2":"vs. kein Memory","tok.s3":"mehr Wissen im Graph",
+    "tok.note":"* Messung 2026-06-13",
+    "nav.intro":"Einleitung",
+    "tab.intro":"Was ist Brain?","tab.features":"Features & Technik","tab.install":"Installation",
+    "intro.over":"Kurz erklärt","intro.h2":"Was ist Brain?",
+    "intro.lead":"Brain ist das Langzeitgedächtnis für KI-Assistenten. Normalerweise vergisst eine KI nach jedem Gespräch alles — Brain speichert Wissen dauerhaft, lokal und privat und gibt der KI bei jeder Frage genau die passenden Infos zurück.",
+    "intro.lead2":"Technisch gesehen ist Brain ein persönlicher Knowledge-Graph-Server mit hybridem Speicher: Graph, Volltext und Vektoren in einer einzigen Datei. Lokal, privat, blitzschnell — und mit jeder KI nutzbar.",
+    "intro.s1.t":"Notizen ablegen","intro.s1.d":"Du oder die KI speichert Gedanken, Fakten und Entscheidungen als kurze Notizen.",
+    "intro.s2.t":"Automatisch verknüpft","intro.s2.d":"Brain verbindet verwandte Notizen zu einem Wissensnetz — ganz ohne manuelles Sortieren.",
+    "intro.s3.t":"Im richtigen Moment parat","intro.s3.d":"Stellt die KI eine Frage, liefert Brain die passendsten Notizen zurück — kompakt und sparsam.",
+    "inst.ai.badge":"Empfohlen",
+    "inst.ai.h":"Lass es die KI für dich einrichten",
+    "inst.ai.p":"Du musst nichts selbst tippen: Kopiere diesen Prompt in Claude Code (oder einen KI-Agenten mit Shell-Zugriff). Die KI klont, installiert und startet Brain selbst — und registriert sich anschließend als MCP-Server.",
+    "inst.ai.copy":"kopieren",
+    "inst.ai.prompt":"Installiere und starte Brain auf diesem Rechner:\n1. Klone https://github.com/pquandel2-alt/pq_brain und führe `npm install` aus.\n2. Richte Brain als systemd-Service ein (setup-service.sh) — Autostart, Port 3000.\n3. Registriere Brain als MCP-Server (HTTP, http://localhost:3000/mcp) in meiner Client-Konfiguration.\n4. Lege beim ersten Lauf einen Startknoten an und teste brain_recall.\nSag mir Bescheid, sobald http://localhost:3000/api/health \"ok\" liefert.",
+    "inst.manual.h":"— oder selbst installieren —",
+    "foot.tag":"Persönlicher Knowledge-Graph für KI-Agenten",
+    "foot.built":"Gebaut mit","foot.priv":"100% lokal & privat",
+    "foot.imprint":"Impressum","foot.privacy":"Datenschutz"
+  },
+  en: {
+    "nav.how":"How it works","nav.features":"Features","nav.api":"API","nav.mcp":"Integration","nav.contact":"Contact",
+    "hero.eyebrow":"Persistent AI Memory",
+    "hero.h1a":"Your AI Memory.",
+    "hero.h1b":"Private. Persistent. Intelligent.",
+    "hero.lead":"Brain is a personal knowledge graph server with hybrid memory — graph, full-text and vectors in a single file. Local. Private. Fast. Works with any AI.",
+    "hero.cta1":"How it works","hero.cta2":"Features","hero.cta3":"Contact",
+    "contact.over":"Contact","contact.h2":"Get in touch",
+    "contact.sub":"Questions, feedback or interest in Brain? Send me a message directly.",
+    "contact.name":"Name","contact.email":"Your email","contact.msg":"Message","contact.send":"Send message",
+    "m1":"Hybrid Memory","m2":"Local & Private","m3":"MCP Tools","m4":"Network Access",
+    "how.over":"How it works",
+    "how.h2":"One query. Three search paths. One answer.",
+    "how.sub":"Brain combines three search technologies in a single SQLite file — for maximum relevance at minimal latency.",
+    "s1.t":"Request","s1.d":"An AI agent or user asks a natural language question — via MCP tool or REST API.",
+    "s2.t":"Hybrid search","s2.d":"Brain searches in parallel: graph traversal, FTS5 full-text, and bge-m3 vector similarity — all local, all private.",
+    "s3.t":"Reranking","s3.d":"Results are re-sorted by relevance and trimmed to a token budget — no context overflow.",
+    "s4.t":"Response","s4.d":"Compressed, ranked node summaries land directly in the AI context — immediately usable.",
+    "feat.over":"Features","feat.h2":"Everything included. Nothing missing.",
+    "feat.sub":"Brain was designed from the ground up as AI memory — not a retrofitted database wrapper.",
+    "f1.t":"Knowledge Graph","f1.d":"Nodes and typed edges form a real semantic network. Relationships between concepts are explicitly stored and traversed.",
+    "f2.t":"Local Embeddings","f2.d":"bge-m3 runs in-process with Transformers.js — no cloud API call, no privacy leak. Your data never leaves the machine.",
+    "f3.t":"Versioning & Backup","f3.d":"Every change is versioned. Up to 72 hourly snapshots. Revert with a single API call.",
+    "f4.t":"AI-agnostic","f4.d":"18 MCP tools, OpenAPI 3.1 spec and OpenAI function-calling format built in. Claude Code, ChatGPT, Gemini, LangChain — any AI connects natively.",
+    "f5.t":"Token-Budget-Aware","f5.d":"The recall API delivers responses within a defined token budget. The charsPerToken parameter calibrates the estimate for different tokenizers — compatible with GPT-4, Claude, Gemini and local models.",
+    "f6.t":"PWA & 3D Graph","f6.d":"Interactive Three.js 3D visualization of the knowledge graph. Accessible as a PWA on all devices in your home network.",
+    "f7.t":"Gardener — Self-Maintenance","f7.d":"A deterministic background process tends the graph daily: finds orphans, dead wikilinks and duplicates, auto-links similar nodes — entirely without AI tokens.",
+    "f8.t":"Wikilinks & Auto-Edges","f8.d":"[[Wikilinks]] in your content are automatically resolved into real edges on save. Brain suggests connections between semantically similar nodes.",
+    "f9.t":"Graph Expansion & Frecency","f9.d":"Recall can pull in the 1-hop neighbors of the top hits on demand. A frecency boost ranks frequently & recently used nodes higher — relevance that learns.",
+    "f10.t":"Auto-Capture & Inbox","f10.d":"A SessionEnd hook automatically extracts durable knowledge from AI session transcripts — fully local via Ollama, no cloud account required. Candidates land in the Inbox for review; every decision is stored as a labeled training example.",
+    "st.over":"Tech Stack","st.h2":"Built on proven foundations",
+    "st1":"Runtime","st2":"WAL · FTS5 · Vec","st3":"Embeddings","st4":"HTTP · stdio","st5":"3D","st6":"Service",
+    "api.over":"REST API","api.h2":"Simple. Direct. Powerful.",
+    "api.sub":"Full REST API for direct access to all Brain features — alongside the native MCP tools.",
+    "mcp.over":"AI Integration","mcp.h3":"Native MCP Tools",
+    "mcp.p1":"brain_briefing loads compact session context in a single call — start node, linked neighbors, graph stats. Works with any AI: Claude Code, ChatGPT, Gemini, LangChain and more.",
+    "mcp.p2":"New insights are written back live. Brain grows with every conversation as a permanent, private knowledge store — independent of AI provider.",
+    "demo.over":"Visualization","demo.h2":"The graph in action",
+    "demo.sub":"A simulation of the Brain graph — nodes, edges and semantic connections, interactively explorable.",
+    "demo.lbl":"Simulation — real view on port 3000",
+    "nav.eval":"Quality","nav.install":"Install",
+    "st7":"Container",
+    "inst.over":"Installation","inst.h2":"Up and running in minutes.",
+    "inst.sub":"Brain runs fully locally — no cloud account, no subscription. Choose your path:",
+    "inst.s1.title":"systemd (Linux, recommended)","inst.s2.title":"Docker","inst.s3.title":"Auto-Capture (Claude Code)",
+    "eval.over":"Eval Harness",
+    "eval.h2":"Retrieval Quality. Measurable. Reproducible.",
+    "eval.sub":"Brain ships a built-in eval harness: curated gold queries objectively measure how well each search variant actually performs.",
+    "eval.tab1":"Benchmark","eval.tab2":"Run",
+    "eval.i1.t":"Semantic search is essential",
+    "eval.i1.d":"FTS5 keyword search returns 0 % on paraphrase queries — bge-m3 bridges language and phrasing gaps. Without embeddings, retrieval breaks down.",
+    "eval.i2.t":"Frecency tuning: +200 % S@1",
+    "eval.i2.d":"The original frecency boost let one frequently accessed node dominate every query. After reducing weights and capping at 1.1×, hybrid S@1 jumped from 0.25 to 0.75.",
+    "eval.i3.t":"7 variants, one command",
+    "eval.i3.d":"keyword, semantic, hybrid, nofrec, +rerank, +expand and combinations all run in one pass. Results are saved with automatic deltas to the last run.",
+    "tok.over":"Token Efficiency",
+    "tok.h2":"More Knowledge. Fewer Tokens.",
+    "tok.sub":"brain_recall delivers 10 ranked results for 309 tokens — measured, not estimated. That's less than a single 30-line Markdown file.",
+    "tok.l1a":"No Memory","tok.l1b":"re-read code",
+    "tok.l2a":".md files","tok.l2b":"unfiltered",
+    "tok.s1":"vs. .md files","tok.s2":"vs. no memory","tok.s3":"more knowledge in graph",
+    "tok.note":"* Measured 2026-06-13",
+    "nav.intro":"Introduction",
+    "tab.intro":"What is Brain?","tab.features":"Features & Tech","tab.install":"Installation",
+    "intro.over":"In short","intro.h2":"What is Brain?",
+    "intro.lead":"Brain is long-term memory for AI assistants. Normally an AI forgets everything after each conversation — Brain stores knowledge permanently, locally and privately, and hands the AI exactly the right info for every question.",
+    "intro.lead2":"Under the hood, Brain is a personal knowledge-graph server with hybrid memory: graph, full-text and vectors in a single file. Local, private, lightning-fast — and usable with any AI.",
+    "intro.s1.t":"Drop in notes","intro.s1.d":"You or the AI saves thoughts, facts and decisions as short notes.",
+    "intro.s2.t":"Linked automatically","intro.s2.d":"Brain connects related notes into a knowledge web — no manual sorting needed.",
+    "intro.s3.t":"Ready at the right moment","intro.s3.d":"When the AI asks a question, Brain returns the most relevant notes — compact and lean.",
+    "inst.ai.badge":"Recommended",
+    "inst.ai.h":"Let the AI set it up for you",
+    "inst.ai.p":"No need to type anything yourself: paste this prompt into Claude Code (or any AI agent with shell access). The AI clones, installs and starts Brain itself — and then registers as an MCP server.",
+    "inst.ai.copy":"copy",
+    "inst.ai.prompt":"Install and start Brain on this machine:\n1. Clone https://github.com/pquandel2-alt/pq_brain and run `npm install`.\n2. Set up Brain as a systemd service (setup-service.sh) — autostart, port 3000.\n3. Register Brain as an MCP server (HTTP, http://localhost:3000/mcp) in my client config.\n4. On first run, create a start node and test brain_recall.\nLet me know once http://localhost:3000/api/health returns \"ok\".",
+    "inst.manual.h":"— or install it yourself —",
+    "foot.tag":"Personal knowledge graph for AI agents",
+    "foot.built":"Built with","foot.priv":"100% local & private",
+    "foot.imprint":"Legal notice","foot.privacy":"Privacy"
+  }
+};
+
+let lang = 'de';
+
+function applyLang(l) {
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const v = T[l][el.dataset.i18n];
+    if (v) el.textContent = v;
+  });
+  document.getElementById('lang-toggle').textContent = l === 'de' ? 'EN' : 'DE';
+  document.documentElement.lang = l;
+}
+
+function toggleLang() {
+  lang = lang === 'de' ? 'en' : 'de';
+  applyLang(lang);
+}
+
+/* ══════════════════════════════════════════════
+   CONTACT
+══════════════════════════════════════════════ */
+const CONTACT_TO = 'Philipp.qu@outlook.de';
+
+function openContact(e) {
+  if (e) e.preventDefault();
+  document.getElementById('contact-overlay').classList.add('open');
+}
+
+function closeContact() {
+  document.getElementById('contact-overlay').classList.remove('open');
+}
+
+function sendContact(e) {
+  e.preventDefault();
+  const name  = document.getElementById('cf-name').value.trim();
+  const email = document.getElementById('cf-email').value.trim();
+  const msg   = document.getElementById('cf-msg').value.trim();
+
+  const subject = `Brain Kontakt — ${name}`;
+  const body =
+    `Name: ${name}\n` +
+    `E-Mail: ${email}\n\n` +
+    `${msg}`;
+
+  window.location.href =
+    `mailto:${CONTACT_TO}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+  closeContact();
+  return false;
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeContact();
+});
+
+/* ══════════════════════════════════════════════
+   TABS
+══════════════════════════════════════════════ */
+function showTab(id) {
+  const scope = document.getElementById('api');
+  scope.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  scope.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+function showEvalTab(id, ev) {
+  const scope = document.getElementById('eval');
+  scope.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  scope.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-eval-' + id).classList.add('active');
+  ev.target.classList.add('active');
+}
+
+/* ── MAIN TABS (Pixel-Dissolve-Übergang) ── */
+function revealPanel(panel) {
+  panel.querySelectorAll('.reveal, .stagger').forEach(el => el.classList.add('visible'));
+  panel.querySelectorAll('.tok-bar').forEach(b => b.style.width = b.dataset.pct + '%');
+  requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+}
+
+let tabAnimating = false;
+function showMainTab(id) {
+  const newPanel = document.getElementById(id);
+  if (!newPanel) return;
+  const oldPanel = document.querySelector('.tabpanel.active');
+
+  // Tab-Buttons sofort umschalten
+  document.querySelectorAll('.maintab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.maintab[data-tab="' + id + '"]').forEach(b => b.classList.add('active'));
+
+  if (oldPanel === newPanel) { revealPanel(newPanel); return; }
+
+  const enterNew = () => {
+    if (oldPanel) oldPanel.classList.remove('active', 'pxl-out');
+    newPanel.classList.add('active', 'pxl-in');
+    revealPanel(newPanel);
+    const onIn = e => {
+      if (e.target !== newPanel) return;
+      newPanel.classList.remove('pxl-in');
+      newPanel.removeEventListener('animationend', onIn);
+      tabAnimating = false;
+    };
+    newPanel.addEventListener('animationend', onIn);
+  };
+
+  // Reduced-Motion oder kein Vorgänger: ohne Effekt umschalten
+  if (!oldPanel || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (oldPanel) oldPanel.classList.remove('active');
+    newPanel.classList.add('active');
+    revealPanel(newPanel);
+    return;
+  }
+
+  tabAnimating = true;
+  oldPanel.classList.add('pxl-out');
+  const onOut = e => {
+    if (e.target !== oldPanel) return;
+    oldPanel.removeEventListener('animationend', onOut);
+    enterNew();
+  };
+  oldPanel.addEventListener('animationend', onOut);
+}
+
+function goTab(id, ev) {
+  if (ev) ev.preventDefault();
+  showMainTab(id);
+  const anchor = document.getElementById('maintabs');
+  if (anchor) anchor.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function copyPrompt(btn) {
+  const text = document.getElementById('ai-prompt').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const prev = btn.textContent;
+    btn.textContent = '✓';
+    setTimeout(() => { btn.textContent = prev; }, 1600);
+  });
+}
+
+/* ══════════════════════════════════════════════
+   SCROLL REVEAL
+══════════════════════════════════════════════ */
+const io = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.08, rootMargin: '0px 0px -50px 0px' });
+
+document.querySelectorAll('.reveal, .stagger').forEach(el => io.observe(el));
+
+/* TOKEN BARS — animate on scroll */
+(function () {
+  const bars = document.getElementById('tok-bars');
+  if (!bars) return;
+  const tokIo = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (!e.isIntersecting) return;
+      e.target.querySelectorAll('.tok-bar').forEach(b => {
+        b.style.width = b.dataset.pct + '%';
+      });
+      tokIo.unobserve(e.target);
+    });
+  }, { threshold: 0.3 });
+  tokIo.observe(bars);
+})();
+
+/* ══════════════════════════════════════════════
+   HERO LOGO 3D — A2 (Gehirn-Faltung + Graph)
+══════════════════════════════════════════════ */
+(function () {
+  const canvas = document.getElementById('hero-logo3d');
+  if (!canvas) return;
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+  camera.position.set(0, 0, 22);
+
+  const group = new THREE.Group();
+  scene.add(group);
+
+  const COL = { gyri: 0x94a3b8, gyriHi: 0x3b82f6, node: 0x06b6d4, edge: 0x22d3ee };
+
+  // LEFT: brain folds (gyri) as point-rows
+  const gyriGeo = new THREE.SphereGeometry(0.16, 8, 8);
+  for (let row = 0; row < 4; row++) {
+    const yBase = 3.2 - row * 2.1;
+    const pts = [];
+    for (let i = 0; i <= 20; i++) {
+      const t = i / 20;
+      const x = -1.2 - t * 6.2;
+      const y = yBase + Math.sin(t * Math.PI * 2.6 + row) * 0.9;
+      const z = Math.cos(t * Math.PI * 1.8 + row * 0.7) * 1.1;
+      pts.push(new THREE.Vector3(x, y, z));
+      const m = new THREE.Mesh(gyriGeo, new THREE.MeshBasicMaterial({
+        color: Math.random() < 0.25 ? COL.gyriHi : COL.gyri, transparent: true, opacity: 0.65
+      }));
+      m.position.copy(pts[i]);
+      group.add(m);
+    }
+    const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+    group.add(new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: COL.gyri, transparent: true, opacity: 0.35 })));
+  }
+
+  // RIGHT: 3D graph
+  const nodes = [
+    [2.2, 3.4, 0.6], [6.4, 2.2, -0.8], [4.4, -0.2, 1.2],
+    [7.0, -1.6, 0.4], [3.0, -3.2, -0.6], [5.6, -3.6, 1.0], [2.0, 0.6, -1.2]
+  ].map(p => new THREE.Vector3(...p));
+  const edges = [[0,2],[1,2],[2,3],[2,4],[3,5],[4,5],[0,6],[6,2],[1,3]];
+
+  const nodeGeo = new THREE.SphereGeometry(0.34, 16, 16);
+  const glowGeo = new THREE.SphereGeometry(0.62, 16, 16);
+  nodes.forEach(p => {
+    const m = new THREE.Mesh(nodeGeo, new THREE.MeshBasicMaterial({ color: COL.node }));
+    m.position.copy(p); group.add(m);
+    const g = new THREE.Mesh(glowGeo, new THREE.MeshBasicMaterial({
+      color: COL.node, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending
+    }));
+    g.position.copy(p); group.add(g);
+  });
+  edges.forEach(([a, b]) => {
+    const geo = new THREE.BufferGeometry().setFromPoints([nodes[a], nodes[b]]);
+    group.add(new THREE.Line(geo, new THREE.LineBasicMaterial({ color: COL.edge, transparent: true, opacity: 0.5 })));
+  });
+
+  // central divider — faint dots
+  const divGeo = new THREE.SphereGeometry(0.07, 6, 6);
+  for (let i = 0; i < 12; i++) {
+    const m = new THREE.Mesh(divGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12 }));
+    m.position.set(0, 5 - i * 0.9, 0);
+    group.add(m);
+  }
+
+  group.position.x = -1.6;
+
+  // interaction
+  let dragX = 0, dragY = 0, autoT = 0, down = false, lx = 0, ly = 0;
+  canvas.addEventListener('pointerdown', e => { down = true; lx = e.clientX; ly = e.clientY; });
+  addEventListener('pointerup', () => down = false);
+  addEventListener('pointermove', e => {
+    if (!down) return;
+    dragX += (e.clientX - lx) * 0.008; dragY += (e.clientY - ly) * 0.008;
+    dragY = Math.max(-0.8, Math.min(0.8, dragY));
+    lx = e.clientX; ly = e.clientY;
+  });
+
+  function resize() {
+    const r = canvas.parentElement.getBoundingClientRect();
+    renderer.setSize(r.width, r.height, false);
+    camera.aspect = r.width / r.height;
+    camera.updateProjectionMatrix();
+  }
+  addEventListener('resize', resize); resize();
+
+  (function loop() {
+    requestAnimationFrame(loop);
+    autoT += 0.004;
+    group.rotation.y = dragX + Math.sin(autoT) * 0.45;
+    group.rotation.x = dragY + Math.sin(autoT * 0.6) * 0.08;
+    renderer.render(scene, camera);
+  })();
+})();
+
+/* ══════════════════════════════════════════════
+   BG PARTICLE GRAPH
+══════════════════════════════════════════════ */
+(function () {
+  const canvas = document.getElementById('canvas-bg');
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1000);
+  camera.position.z = 38;
+
+  const N = 55;
+  const pos = [], meshes = [];
+  const geo = new THREE.SphereGeometry(0.18, 7, 7);
+
+  for (let i = 0; i < N; i++) {
+    const v = new THREE.Vector3(
+      (Math.random() - 0.5) * 88,
+      (Math.random() - 0.5) * 55,
+      (Math.random() - 0.5) * 42
+    );
+    pos.push(v);
+    const special = Math.random() < 0.1;
+    const mat = new THREE.MeshBasicMaterial({
+      color: special ? 0x06b6d4 : (Math.random() < 0.3 ? 0x3b82f6 : 0x1e40af),
+      transparent: true,
+      opacity: special ? 0.85 : 0.3 + Math.random() * 0.35
+    });
+    const m = new THREE.Mesh(geo, mat);
+    m.position.copy(v);
+    scene.add(m);
+    meshes.push(m);
+  }
+
+  const vel = pos.map(() => new THREE.Vector3(
+    (Math.random() - 0.5) * 0.005,
+    (Math.random() - 0.5) * 0.005,
+    (Math.random() - 0.5) * 0.003
+  ));
+
+  const edgeGroup = new THREE.Group();
+  scene.add(edgeGroup);
+
+  function buildEdges() {
+    edgeGroup.clear();
+    for (let i = 0; i < N; i++) {
+      for (let j = i + 1; j < N; j++) {
+        if (Math.random() < 0.055) {
+          const g = new THREE.BufferGeometry().setFromPoints([pos[i].clone(), pos[j].clone()]);
+          const m = new THREE.LineBasicMaterial({ color: 0x1e40af, transparent: true, opacity: 0.08 + Math.random() * 0.1 });
+          edgeGroup.add(new THREE.Line(g, m));
+        }
+      }
+    }
+  }
+  buildEdges();
+
+  let mx = 0, my = 0;
+  document.addEventListener('mousemove', e => {
+    mx = (e.clientX / innerWidth - 0.5) * 0.35;
+    my = (e.clientY / innerHeight - 0.5) * 0.25;
+  });
+
+  let f = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    f++;
+    camera.position.x += (mx * 3 - camera.position.x) * 0.018;
+    camera.position.y += (-my * 2 - camera.position.y) * 0.018;
+    camera.lookAt(scene.position);
+
+    for (let i = 0; i < N; i++) {
+      pos[i].addScaledVector(vel[i], 1);
+      if (Math.abs(pos[i].x) > 46) vel[i].x *= -1;
+      if (Math.abs(pos[i].y) > 30) vel[i].y *= -1;
+      if (Math.abs(pos[i].z) > 23) vel[i].z *= -1;
+      meshes[i].position.copy(pos[i]);
+    }
+
+    if (f % 60 === 0) buildEdges();
+
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  window.addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+})();
+
+/* ══════════════════════════════════════════════
+   MINI GRAPH DEMO
+══════════════════════════════════════════════ */
+(function () {
+  const container = document.getElementById('graph-canvas-container');
+  const canvas    = document.getElementById('graph-canvas');
+  const w = container.clientWidth || 820;
+  const h = container.clientHeight || 440;
+
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(w, h);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(50, w / h, 0.1, 500);
+  camera.position.set(0, 0, 24);
+
+  const nodes = [
+    { x:  0,  y:  0, z:  0, r: 0.65, color: 0x06b6d4 },  // core — Brain
+    { x:  4,  y:  2, z:  1, r: 0.42, color: 0x3b82f6 },   // KI-Agent
+    { x: -4,  y:  2, z: -1, r: 0.42, color: 0x3b82f6 },   // MCP
+    { x:  3,  y: -3, z:  1, r: 0.38, color: 0x6366f1 },   // SQLite
+    { x: -3,  y: -3, z: -1, r: 0.38, color: 0x6366f1 },   // Recall
+    { x:  6,  y: -1, z:  2, r: 0.32, color: 0x0ea5e9 },   // bge-m3
+    { x: -6,  y: -1, z: -2, r: 0.32, color: 0x0ea5e9 },   // FTS5
+    { x:  0,  y:  4, z:  2, r: 0.32, color: 0x8b5cf6 },   // Graph
+    { x: -5,  y:  3, z:  0, r: 0.28, color: 0x64748b },   // PWA
+    { x:  5,  y:  3, z:  0, r: 0.28, color: 0x64748b },   // REST
+  ];
+
+  const edges = [[0,1],[0,2],[0,3],[0,4],[0,7],[1,2],[3,5],[4,6],[2,8],[1,9],[3,4]];
+
+  const meshes = nodes.map(n => {
+    const g = new THREE.SphereGeometry(n.r, 20, 20);
+    const m = new THREE.MeshBasicMaterial({ color: n.color });
+    const mesh = new THREE.Mesh(g, m);
+    mesh.position.set(n.x, n.y, n.z);
+    scene.add(mesh);
+
+    // subtle halo ring
+    const rg = new THREE.TorusGeometry(n.r * 1.6, 0.025, 6, 40);
+    const rm = new THREE.MeshBasicMaterial({ color: n.color, transparent: true, opacity: 0.2 });
+    const ring = new THREE.Mesh(rg, rm);
+    ring.rotation.x = Math.PI / 2;
+    mesh.add(ring);
+    return mesh;
+  });
+
+  edges.forEach(([a, b]) => {
+    const pts = [
+      new THREE.Vector3(nodes[a].x, nodes[a].y, nodes[a].z),
+      new THREE.Vector3(nodes[b].x, nodes[b].y, nodes[b].z)
+    ];
+    const g = new THREE.BufferGeometry().setFromPoints(pts);
+    const m = new THREE.LineBasicMaterial({ color: 0x1e293b, transparent: true, opacity: 0.7 });
+    scene.add(new THREE.Line(g, m));
+  });
+
+  // core glow
+  const glowG = new THREE.SphereGeometry(1.3, 16, 16);
+  const glowM = new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.06 });
+  scene.add(new THREE.Mesh(glowG, glowM));
+
+  let f = 0;
+  function animate() {
+    requestAnimationFrame(animate);
+    f++;
+    scene.rotation.y = f * 0.004;
+    scene.rotation.x = Math.sin(f * 0.0015) * 0.18;
+    const s = 1 + 0.08 * Math.sin(f * 0.045);
+    meshes[0].scale.setScalar(s);
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  const ro = new ResizeObserver(() => {
+    const nw = container.clientWidth, nh = container.clientHeight;
+    camera.aspect = nw / nh;
+    camera.updateProjectionMatrix();
+    renderer.setSize(nw, nh);
+  });
+  ro.observe(container);
+})();
+</script>
+</body>
+</html>

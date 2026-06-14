@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Impressum — Brain</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg fill='none' stroke='%2394a3b8' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M30 18c-7-1-13 4-13 11 0 6 5 11 13 11'/%3E%3C/g%3E%3Cg fill='%2306b6d4'%3E%3Ccircle cx='40' cy='22' r='4'/%3E%3Ccircle cx='48' cy='34' r='4'/%3E%3Ccircle cx='38' cy='44' r='4'/%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="assets/fonts/fonts.css" />
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{--bg:#050810;--surface:#0a0f1e;--cyan:#06b6d4;--blue:#3b82f6;--text:#f1f5f9;--sub:#94a3b8;--muted:#475569;--border:rgba(148,163,184,.1)}
+    body{background:radial-gradient(900px 500px at 15% -5%,rgba(37,99,235,.10),transparent 60%),var(--bg);color:var(--text);font-family:Inter,sans-serif;line-height:1.7;min-height:100vh;-webkit-font-smoothing:antialiased}
+    nav{display:flex;align-items:center;justify-content:space-between;padding:0 2rem;height:60px;border-bottom:1px solid var(--border);position:sticky;top:0;background:rgba(5,8,16,.8);backdrop-filter:blur(20px)}
+    .logo{display:inline-flex;align-items:center;gap:.55rem;font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--text);text-decoration:none}
+    .logo svg{width:28px;height:28px}
+    .logo .accent{color:var(--cyan)}
+    .back{color:var(--sub);text-decoration:none;font-size:.85rem}
+    .back:hover{color:var(--cyan)}
+    main{max-width:720px;margin:0 auto;padding:4rem 1.5rem 6rem}
+    .overline{font-family:'JetBrains Mono',monospace;font-size:.7rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--cyan);margin-bottom:.8rem}
+    h1{font-size:2rem;font-weight:800;letter-spacing:-1px;margin-bottom:2rem}
+    h2{font-size:1.05rem;font-weight:700;margin:2rem 0 .6rem}
+    p{color:var(--sub);margin-bottom:.8rem}
+    a{color:var(--cyan);text-decoration:none}
+    a:hover{text-decoration:underline}
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:1.5rem 1.6rem;margin-top:1rem}
+    .muted{color:var(--muted);font-size:.85rem;margin-top:2.5rem}
+  </style>
+</head>
+<body>
+  <nav>
+    <a class="logo" href="index.html" aria-label="Brain">
+      <svg viewBox="0 0 64 64" fill="none">
+        <defs><linearGradient id="nl" x1="32" y1="12" x2="42" y2="50"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs>
+        <line x1="32" y1="13" x2="32" y2="51" stroke="rgba(148,163,184,0.25)" stroke-width="1"/>
+        <g stroke="#94a3b8" stroke-width="2" stroke-linecap="round" fill="none" opacity="0.9"><path d="M30 15c-8-1-14 4-14 12 0 3 1 6 3 8-2 2-3 5-2 8 1 5 6 9 13 8"/><path d="M30 24c-5 0-8 3-8 7 0 2 1 4 3 5"/></g>
+        <g stroke="url(#nl)" stroke-width="1.6" opacity="0.8"><line x1="38" y1="19" x2="49" y2="23"/><line x1="49" y1="23" x2="45" y2="34"/><line x1="45" y1="34" x2="38" y2="19"/><line x1="45" y1="34" x2="50" y2="45"/><line x1="38" y1="19" x2="34" y2="30"/></g>
+        <g fill="url(#nl)"><circle cx="38" cy="19" r="3"/><circle cx="49" cy="23" r="3"/><circle cx="45" cy="34" r="3.2"/><circle cx="50" cy="45" r="2.6"/><circle cx="34" cy="30" r="2.4"/></g>
+      </svg>
+      <span class="accent">Brain</span>
+    </a>
+    <a class="back" href="index.html">← zur Startseite</a>
+  </nav>
+
+  <main>
+    <div class="overline">Rechtliches</div>
+    <h1>Impressum</h1>
+
+    <p>
+      Dieses Projekt wird <strong>rein privat und als Open-Source-Dokumentation</strong>
+      betrieben. Es handelt sich um eine nicht-kommerzielle Anschauungsseite zum
+      Open-Source-Projekt „Brain“ — es werden keine Waren oder Dienstleistungen angeboten
+      oder verkauft.
+    </p>
+
+    <h2>Verantwortlich für den Inhalt</h2>
+    <div class="card">
+      <p style="margin:0">
+        Philipp Quandel<br>
+        Open-Source-Projekt „Brain“<br>
+        E-Mail: <a href="mailto:Philipp.qu@outlook.de">Philipp.qu@outlook.de</a>
+      </p>
+    </div>
+
+    <h2>Kontakt &amp; rechtliche Anfragen</h2>
+    <p>
+      Rechtliche Anfragen und Kontaktaufnahme bitte direkt über die Issue-Funktion des
+      GitHub-Repositories
+      (<a href="https://github.com/pquandel2-alt/brain-landing/issues" target="_blank" rel="noopener">github.com/pquandel2-alt/brain-landing</a>)
+      oder per E-Mail an die oben genannte Adresse.
+    </p>
+
+    <h2>Haftung für Inhalte und Links</h2>
+    <p>
+      Die Inhalte dieser Seite wurden mit Sorgfalt erstellt, jedoch ohne Gewähr für
+      Richtigkeit, Vollständigkeit und Aktualität. Für Inhalte externer Links sind
+      ausschließlich deren Betreiber verantwortlich.
+    </p>
+
+    <p class="muted">
+      Hinweis: Diese Seite wird kostenlos über GitHub Pages bereitgestellt und dient
+      ausschließlich der Dokumentation des Open-Source-Projekts.
+    </p>
+  </main>
+</body>
+</html>
